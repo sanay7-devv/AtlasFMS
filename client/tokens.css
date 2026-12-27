@@ -1,0 +1,94 @@
+:root {
+  --canvas: #f8f7f3;
+  --surface: #ffffff;
+  --surface-subtle: #eef1eb;
+  --ink: #202c2a;
+  --muted: #586761;
+  --border: #d7ddd6;
+  --border-strong: #71817a;
+  --accent: #165b53;
+  --accent-hover: #10483f;
+  --accent-soft: #e0ebe4;
+  --success: #25643e;
+  --success-soft: #e8f2e9;
+  --warning: #795313;
+  --warning-soft: #f8efdc;
+  --danger: #842c28;
+  --danger-soft: #fcebe8;
+  --focus: #854500;
+  --disabled-bg: #e5e8e3;
+  --disabled-ink: #46534c;
+  --disabled-border: #87928b;
+  /* No external fonts or undeclared font families: reliable, offline system stack. */
+  --font-ui: system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-body: 15px;
+  --font-small: 13px;
+  --font-label: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --control-width: 1px;
+  --control-frame: var(--control-width) solid var(--border-strong);
+  --primary-frame: var(--control-width) solid var(--accent);
+  --frame: 1px solid var(--border);
+  --lift: none;
+  --control-lift: none;
+  --display: var(--font-ui);
+  --display-weight: 700;
+  --tracking: -.022em;
+  --highlight: var(--accent-soft);
+  --nav-ink: var(--accent);
+  --queue: var(--surface);
+}
+
+/* Both modes share the same legible type, controls and feedback palette. */
+[data-theme="professional"] {
+  --canvas: #f7f6f1;
+  --surface-subtle: #e9eee7;
+  --border: #dbdfd8;
+}
+
+[data-theme="festival"] {
+  /* Toon Mela design_reference/app/globals.css, adapted to ATLAS semantics. */
+  --canvas: #fbf6ea;
+  --surface-subtle: #f1eada;
+  --surface: #ffffff;
+  --ink: #201c2e;
+  --muted: #56516a;
+  --border: #ddd5c2;
+  --border-strong: #56516a;
+  --accent: #2d3a8c;
+  --accent-hover: #222d70;
+  --accent-soft: #e3e7f8;
+  --focus: #2d3a8c;
+  --highlight: #f2b632;
+  --success: #23704a;
+  --success-soft: #dcefe4;
+  --warning: #795313;
+  --warning-soft: #fbeecb;
+  --danger: #a3331d;
+  --danger-soft: #f8e0d7;
+  --disabled-bg: #ece7db;
+  --disabled-ink: #56516a;
+  --disabled-border: #827b8d;
+  --frame: 2px solid var(--ink);
+  --control-width: 2px;
+  --primary-frame: 2px solid var(--ink);
+  --lift: 3px 3px 0 var(--ink);
+  --control-lift: 2px 2px 0 var(--ink);
+  --display-weight: 700;
+  --tracking: -.01em;
+  --nav-ink: var(--ink);
+  --queue: #fbeecb;
+  --radius-md: 12px;
+  --radius-sm: 6px;
+}

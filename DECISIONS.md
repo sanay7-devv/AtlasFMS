@@ -1,0 +1,128 @@
+# ATLAS - Engineering decisions
+
+23 Dec 2026 — Phase 0/1:
+- Approved pack is source of truth; original DADU brief independently read. Keep private repository, no deployment without approval. User explicitly requested sequential test gates.
+- Single root package with server/client split, Vite proxy, PostgreSQL migrations. Direct dependencies pinned provisionally; registry resolution and lockfile pending.
+- One membership per user/fest in prototype, with composite scope FKs. Public registration accepts fictional example.test emails and forces attendee. Five seeded demo identities.
+- Built-in asynchronous scrypt chosen instead of native addon build complexity. Opaque DB-backed sessions and exact Origin JSON mutation enforcement. Google uses pre-provisioned subject, state, PKCE and nonce rather than unsafe automatic email linking.
+- Phase 1 shell follows approved neutral/teal brief; no Stitch export asserted.
+- Local Git HTTPS and npm registry DNS fail. Docker CLI installed but engine inaccessible. No remote writes or deployment performed. Do not advance phase gate until full seeded PostgreSQL auth/build evidence exists.
+- User's earlier preference requires commits authored solely by their account. Git configuration identifies sanay7-devv; local Git metadata/network unavailable; connector write tools do not allow specifying author. Avoid unverified author commits.
+
+23 Dec 2026 — Phase 1 retest:
+- Candidate manually installed dependencies; verify lockfile and all static checks (unit tests, lint, typecheck, build passed).
+- Docker engine pipe access denied in agent terminal; PostgreSQL refused TCP connection. Ask candidate to start dedicated Compose DB from their own terminal; do not bypass access restrictions or substitute a mock DB. Phase 2 remains gated on real auth integration and browser check.
+
+- After candidate confirmed Compose startup, agent database connection changed to ETIMEDOUT. Added a single documented candidate-terminal verification command and local ignored evidence log. This is manual candidate operation, not a workaround to agent access restrictions. Retain phase gate until verified.
+
+
+23 Dec 2026 - Phase 1 gate / Phase 2:
+- Candidate ran verification in ordinary terminal; matching ignored local log proves migration, seed and the real auth integration passed. This meets the seeded auth API gate. Browser sign-in smoke remains pending and live Google blocked; no false browser or OAuth success claim.
+- Stitch capability unavailable; use direct React fallback specified in the approved prompt. Shared semantic CSS tokens, isolated design entry and native controls rather than an unverified generator export. The production client retains real Phase 1 authentication. Example views explicitly remain outside production bundle and cannot invoke live mutations.
+- Provide offline self-contained review HTML to avoid localhost connection problems in the in-app browser. All examples synthetic, pass/coupon placeholder deliberately unscannable, admin metrics unavailable, failure states explicit. Real API integration follows domain phases.
+- Desktop and narrow-width spot-check passed; defer exhaustive device and keyboard audit to domain integration and final verification. Physical-phone/camera test not done.
+- No Git writes, no deployment/cost, no independent reviewer. Do not treat the design-only phase as operational features.
+
+
+23 Dec 2026 — Candidate-requested design extension:
+- Keep baseline React design and backend intact. Use Figma native editable exploration boards (no PearlOps published library found; local semantic colors and reusable primary action components), compare six directions across three representative screens. Stitch accessed via signed-in browser, not a programmatic Stitch tool. Independently prompted six admin concepts; no automatic import or paid upgrade.
+- Recommend A as starting identity with B's queue prioritization and D's coupon-first information order subject to candidate approval, but do not use inconsistent palettes, or finalize direction based on aesthetics alone. See DESIGN_EXPLORATION.md.
+
+
+- Stitch completion verified: separate six generated dashboard frames (A–F), required preview and data labels checked, fit-all canvas observed. These are distinct from 18 Figma mockups. Keep both drafts as review references; do not adopt generated code without engineer review or candidate approval.
+
+
+24 Dec 2026 - Candidate requested fest-inspired default plus one user-selectable professional theme (exactly two at launch, extensible later). Agree: a single shared UI and semantic theme tokens maintain consistency, accessibility and implementation feasibility; avoid multiple duplicated UIs, copied fest graphics, and additional settings complexity. Candidate must confirm which fest edition/theme to take inspiration from and select a professional concept. Recommend local browser preference for v1 unless account-wide sync is explicitly requested.
+26 Dec 2026 — Proposed design freeze / handoff:
+- Pearl 2026 inspired Festival default: use candidate-imported Stitch G visual language, not its incomplete navigation, decorative density, conflicting dates or live data assumptions. Recommend prior Warm Editorial A / existing neutral-teal as Professional. Candidate sign-off pending.
+- Role workflow architecture: desktop persistent sidebar, queue/detail plus calendar context for approvals, calendar-first organiser, mobile attendee bottom navigation and coupon shortcut, camera-first vendor with manual fallback and separate verify/confirm/reject, guest pass-first and gate-specific scanner. Freeze core interactions and route structure now; aesthetic refinements later with regression checks.
+- Maintain one component tree and semantic theme token overrides, no duplicate app per theme or layout/permission changes by theme. Document candidate's import and actual visual review, not functional UX tests. Preserve real seeded login and transaction gates; no new code or phase advancement.
+
+## 26 Dec 2026 · Hybrid preview before candidate approval
+
+- Retain one React tree. Switch CSS tokens via a validated browser preference. Use the G palette with a compact queue and the A alternative with identical role controls. Local type fallbacks keep the review file usable offline. No unapproved artwork.
+- Use a dialog for the active coupon because the original inline design put part of its display below the bottom bar at phone widths. Separate guest and gate screens to make the two permissions clear.
+- The candidate requested the preview before deciding. Neither this implementation nor passing design checks authorizes live shell changes or Phase 3.
+
+## 26 Dec 2026 · Phase 3 implementation
+
+- Candidate approved the hybrid G/A design for functional work, with a later visual/layout refinement. Preserve both modes and avoid decorative filler.
+- Venue, request and club references are fest-scoped in both SQL and API. Only an organiser for the assigned club may request; admin decides within the fest. Availability exposes approved intervals without the requesting club or private purpose.
+- Approval uses an explicit READ COMMITTED transaction: lock the venue row, then the request row, re-evaluate half-open overlap, write terminal status and audit event in the same commit. Same decision retry returns the existing outcome, opposite decision is refused. Submission uses a client-generated UUID and compares the full request payload on retry.
+- No direct modification/reschedule/cancel of approved bookings in Phase 3. An overlapping pending request may coexist; it cannot be approved after another request wins. The UI shows conflicts and denies approval when availability is stale/unavailable.
+- Demo venues, capacities and equipment are synthetic. Existing fest dates are preserved by normal seed; use guarded reset only for a disposable demo refresh.
+- Integration tests run sequentially because both auth and booking suites reset the named disposable test DB. The concurrency case deliberately holds the venue row until two distinct API transactions are observed waiting in pg_stat_activity, then releases the row and requires one approval and one conflict. A separate real Chrome browser test drives both authenticated roles. Test harness uses installed Playwright runtime when available, with no new app dependency.
+
+26 Dec 2026 Phase 3 candidate verification: PostgreSQL integration and static gates passed with local logfile evidence. Chrome test failed because of an exact label matcher for the nested select. Reproduced selector behavior and corrected the two test locators to accessible combobox role/name. No production code or database changes. Separate fixture preflight passed remaining browser steps; real DB browser retry required.
+
+Phase 3 gate accepted based on the candidate's corrected real Chrome test output and inspected real SQL integration logfile. Phase 4 starts only after those checks.
+
+## 26 Dec 2026 - Phase 4 wallet/coupon decisions
+
+- Mock money only, integer paise and exact decimal UI parsing. ₹1–₹10,000 per operation, ₹100,000 balance cap for demo. No real payment gateway, automatic refunds or cancellation. Coupon expiry equals configured fest end; clear warning before issue.
+- Wallet mutation holds attendee/fest wallet row at READ COMMITTED, checks prior request id and identical operation payload, validates current time/merchant/balance, writes coupon/ledger/balance/audit in one transaction. Scope from authenticated principal, not client data.
+- POC1-prefixed opaque 256-bit code, SHA-256 lookup, separate AES-256-GCM encrypted redisplay authenticated to coupon ID. Generate persistent local key once; never share or replace while active coupons exist. Only active own coupon can be displayed. No raw token in logs.
+- Vendor verification is read-only; confirmation holds coupon row and checks scope, redemption status, expiry after wait. Unique settlement by coupon plus merchant-scoped request key. Duplicate with a different key is denied; same actor/key returns original receipt. No second debit at redemption.
+- Browser-generated operation identifiers retained while the view is mounted for uncertain-response retry. Refresh related history after failures; do not authorize offline. Image and camera decode QR on device; only server decides. qrcode + jsqr chosen as pinned local open-source dependencies; actual mobile camera/HTTPS remains untested.
+- Keep the same role shell and exactly two appearance modes. Functional wallet and scanner use restrained task-focused layouts; final visual/layout refinement after baseline. Real SQL/browser gate not yet passed.
+
+26 Dec 2026: Inspected complete phase4-db-verification.log (2026-12-26T06:45:55.258Z). All eight ordered commands exit 0, 14/14 unit, 3/3 PostgreSQL suites. Real dual wallet and coupon lock waiters, exactly one debit winner and settlement, ledger/idempotency/expiry/scope; booking concurrency regression passed. Both real Chrome booking and wallet suites passed, including QR image, manual code, simulated camera, separate confirmation, replay denial, history/balance and mobile widths. Gate PASS. Physical device/HTTPS, Google and deployment remain unverified; Vite chunk warning remains. Phase 5 may begin.
+
+
+## 26 Dec 2026 - Phase 5 attendance/dashboard decisions
+
+- Synthetic alias only, event/venue/reporting/event times and fictional logistics. No email/contact information or real messaging. Guest link is a bearer invitation in URL fragment, not network URL; POST body lookup, server scope and expiry. POC1 coupon, POI1 invitation and POP1 entry pass prefixes separate; token hash lookup and authenticated encrypted redisplay using domain-derived key from existing persistent coupon key. Link intended only for assigned fictional guest.
+- One pass per attendee/fest or guest/fest, valid within fest. Admin registration and attendee issuance serialize on membership row, guest request id payload equality. Gate belongs to the fest, verifies first, separate confirmation row-locks pass, rechecks validity and inserts a unique check-in plus audit atomically. Same actor/key retry returns receipt; different replay blocked. No offline acceptance. Gate history limited to that staff member; admin sees aggregate and guest status.
+- Admin dashboard uses one read-only repeatable-read SQL snapshot: pending/approved/rejected current requests; redeemed sales sum (not top-ups/issued amount); unique guest/attendee check-ins (not real-time occupancy); merchant totals and recent audit without secrets. Ten-second visible polling, manual refresh; stale last successful data clearly marked.
+- Guest itinerary is not a venue reservation or a public event programme. Full attendee schedule and club event editing are not claimed complete; avoid conflating a private venue booking with a published event. Final design polish deferred. Mandatory Phase 5 actual gate pending.
+
+26 Dec 2026 Phase 5 candidate-terminal verification: inspected phase5-db-verification.log (2026-12-26T07:17:13.546Z). All nine commands exit 0; build/typecheck, lint, 16/16 unit, migration, seed, 4/4 PostgreSQL integration (19.10 s aggregate), Chrome bookings, wallet and attendance passed. Candidate pasted abridged wallet browser lines, but local log explicitly confirms QR image, manual and simulated camera verification, separate confirmation, replay, balance, history and mobile widths. Actual two pass waiters and exactly one guest check-in, attendee check-in, idempotency/expiry/type/role denial and live booking/sales/attendance totals; prior venue/wallet/coupon races passed. Guest invitation and QR without login, gate check-in/replay denial and dashboard visible polling verified in Chrome desktop/mobile. Gate PASS; physical devices/HTTPS, public attendee programme, Google, deployment and final UI still outstanding. Vite bundle warning remains 639.16 kB minified / 183.06 kB gzip. Phase 6 is next, requiring independent Claude or Gemini read-only review without cost.
+
+26 Dec 2026 Phase 6: re-read the actual DADU Google Doc and approved prompt pack. The standalone public attendee event programme is a project preference, not a mandatory item in the brief; actual guest schedule/logistics is mandatory and passed. Created local allowlisted line-numbered review/phase6-review-input.txt with brief summary, verified Phase 5 evidence, source/SQL, selected docs/tests; excluded actual environment, DB/QR secrets, private links, and redacted synthetic demo password and non-example email fixtures. Secret pattern check passed; no reviewer submission made yet. Vercel AI Gateway text calls explicitly bill credits and are not permitted under ₹0. Found signed-in Claude desktop Free plan; asked candidate to approve use of that account before uploading source. Phase 6 awaiting confirmation; Phase 7 not started.
+
+## 26 Dec 2026 — Phase 6 independent review and hardening
+- Accept all five ranked reviewer fixes after source inspection; see review/phase6-review-findings.md. Preserve tested Express/PostgreSQL lock/interval and ledger/settlement/check-in rule paths unchanged; no new feature scope.
+- Choose 3–30 days configurable at first seed or explicitly guarded synthetic reset; default 3 to preserve interval fixture tests, example 7 to cover judging. Never extend quietly, never reset normal demo DB in Phase 6 gate.
+- Built entry now loopback-only and same-origin. Public hosting with known demo credentials remains prohibited pending separate release policy.
+- Use a single pending wallet operation scoped per user and fest in tab-session storage (nonsecret ID, amount and merchant only). Persist before POST, fail-closed if unavailable, recover exact body even when a committed debit made balance zero; clear only matching saved operation. Preserve operation after authentication/rate/transport uncertainty. Tab closing or clearing storage is not covered; reconcile history. Separate booking/guest creation retry persistence deferred, not claimed.
+- 15-second transport/body deadline; preserve same-operation gate/vendor retry; not a statement about DB cancellation or rollback. Correct UI/docs; keep two shared themes and defer major layout work.
+- Require full actual PostgreSQL and browser rerun before Phase 7; no new deployment, credentials, remote visibility or paid action.
+
+26 Dec 2026 — Phase 6 candidate verification attempt 1: actual local phase6-db-verification.log inspected and archived as phase6-db-verification-attempt1.log. Build/lint/16 unit tests passed; correct production build was 397.45 kB minified / 130.45 kB gzip with no large-chunk warning. db:migrate exited 1 before reaching PostgreSQL because APP_ORIGIN held a comma-separated list of two local origins. Remaining checks did not run. Corrected only APP_ORIGIN in local ignored .env to http://localhost:5173, matching .env.example and development docs. Updated getConfig to give explicit sanitized validation errors, added unit regression for single origins and invalid lists, and pinned the test-only migration/seed/reset environment to a known origin. Exact mutation Origin protection is unchanged; no extra origins accepted; no normal demo reset. Full real regression remains pending.
+
+26 Dec 2026 — Phase 6 mandatory regression gate PASSED. Candidate pasted the complete successful run; inspected matching local phase6-db-verification.log timestamp 2026-12-26T15:46:56.262Z, SHA-256 6690A5910A973B99F5C32D441590A7A7B94EA71AC216F15220579F40D0A54CB1: all ten ordered commands exit 0. Build/typecheck (397.45 kB minified / 130.45 kB gzip, no chunk-size warning), lint, 17/17 unit tests, disposable DB migration/reset/seed, 5/5 real PostgreSQL integration suites (11216.5078 ms), and all three real Chrome browser suites passed. Actual lock waiters and exactly-one approval/debit/settlement/check-in, scope, expiry, idempotency, dashboard and audit regressions passed. New actual built entry point served HTML, same-origin password login passed, configurable/non-destructive seed and expiry rejection verified. Chrome tested real committed wallet response loss with reload/recovery, and withheld check-in response with bounded timeout and same-operation retry; exact ledger and check-in counts asserted. Previous attempts 1 and 2 archived unchanged. Expected unauthenticated /api/auth/me 401 during browser login is not a failure. Phase 6 complete. Independent review and source changes recorded in review/phase6-review-findings.md. Google live auth, physical-phone camera, cloud/TLS/production deployment, bounded load, final design refinement and Git/submission still outstanding. Phase 7 (optional) awaits explicit candidate scope approval; no Phase 7 implementation yet.
+
+## Local audit decisions (26 Dec 2026)
+- Enforce production React client in the ordinary npm build independently of local server .env NODE_ENV. Measured original 641.68 kB, final 397.77 kB. Preserve the server development runtime and exact-origin security.
+- Keep workspace-level fetch failure distinct from page navigation/errors; provide explicit retry without requiring reload. Clear guest list refresh error only when data successfully loads. These are narrow stability fixes, not optional features or backend permission changes.
+- Keep UI-only fixture audit explicitly separate from real PostgreSQL testing; never accept it as authorization, persistence or concurrency evidence. Add repeatable real Chrome screen matrix and timestamped local verifier, preserving existing historical logs and normal demo database.
+
+26 Dec 2026 - Candidate-terminal local gate complete: accept verified matching timestamped log with all 11 commands successful as the current local regression evidence; retain earlier blocked and fixture-mode attempts for provenance. No new source or optional features; keep release-host/physical-device/load checks separate.
+
+## UI audit refinement decisions (26 Dec 2026)
+- Use reliable offline system type instead of fetching custom fonts for a workflow-focused app. Distinguish the existing two modes with palette, weight, border and elevation, not incompatible heading families. Keep standard control sizes and readable disabled text.
+- Adopt an account header containing Settings and Sign out, with role/name and current fest/section visible at every breakpoint. This intentionally differs from the audit's sidebar-footer suggestion: account controls are discoverable, and mobile tabs are reserved for workflows. Preserve role defaults and server authorization.
+- Use natural panel height and deliberate grid gaps instead of filling empty-state cards with space. Align financial table columns, use even calendar slot grids, and display actual fest opening/closing times in IST without database jargon. No business rules changed.
+- Strengthen the existing real and fixture screen audit with a laptop width and regression checks. Separate fixture and startup evidence from the real SQL/Chrome gate; rerun the full gate after changes. No new dependencies, extra themes, optional features or public deployment.
+
+
+## 27 Dec 2026 - ATLAS rebrand
+- Candidate selected ATLAS: Access, Transactions, Logistics, Administration & Scheduling. Rename the live and design-preview wordmarks, A mark, HTML titles/metadata, npm package and current documentation; update the seeded demo title with a new migration, not by editing checksummed historical migrations. Rename the approved pack to DADU_ATLAS_Prompt_Pack.md; preserve exact historical prompts and review snapshots under their original name.
+- Preserve existing PostgreSQL names/volume, demo-login password, session/OIDC cookie names, browser appearance and pending-wallet namespaces, QR prefixes and encryption AAD/key-derivation domains. Rebranding these identifiers without a dedicated compatibility migration could invalidate sessions, token decryption or pending operation recovery. Keep old failed test evidence and reference design artifacts.
+- Migration 005_atlas_brand.sql targets only the fixed synthetic fest ID and exact legacy default name. A custom name or a different fest is left intact. No changes to business rules, database ownership, historical migration checksums or security contracts.
+- Candidate will rename the existing private repository manually to sanay7-devv/ATLAS. No new repository, remote write, public deployment or scope expansion.
+
+
+**27 Dec repository follow-up:** Candidate chose AtlasFMS as the repository name; the product remains ATLAS. Verified the same private repository at https://github.com/sanay7-devv/AtlasFMS. Do not create a duplicate repo.
+
+## 27 Dec 2026 - Toon Mela redesign decisions
+
+Retain Vite/React and existing CSS tokens/components instead of adding Next.js, Tailwind 4 or Base UI. Styling technology does not determine visual quality; avoiding a migration reduces dependency risk and preserves tested controls. Apply source palette to Festival only; Professional remains an alternate theme. Reference mocks are shape/design inputs only. Concept-only screens in Figma do not authorize new backend scope. Self-host Baloo 2/Nunito after licensed font assets are supplied; no remote runtime font dependency. Preserve explicit server-verified decisions and separate confirmation for coupon/check-in. Figma page is source-informed native editable drafts, not an exact rendered import.
+
+27 Dec redesign Step 2: use one shared status badge with text plus decorative symbol (no change to status semantics); reserve bold comic panels for primary content and keep forms/tables quiet. No dependency or domain logic change.
+
+27 Dec redesign Step 3: use mobile bottom nav only for three-item Festival menus; maintain Admin six-item responsive top nav rather than cramming labels. Retain existing header account/settings actions, role state and auth. Native source-supplied decorative Patang mascot used at Festival sign-in. No new routing/dependencies.
+
+
+## 27 Dec 2026 - Version 1 publication and UI branch
+Candidate approved publishing the current verified snapshot to private AtlasFMS. Keep main stable as V1, create ui-redesign at identical commit, future UI work in separate branch and reviewed merge. Do not claim zero conflicts. Keep complete AI disclosure, required architecture/security/test/setup docs and review findings. Exclude local design_reference variants, archive, pitch draft, raw review attachment, env, log files, generated output/dependencies, private editor and credential files. Use existing source and lockfile; no framework, auth, backend or schema changes for publishing. Current V1 already includes UI migration steps 1-3.

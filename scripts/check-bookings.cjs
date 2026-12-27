@@ -1,0 +1,108 @@
+// Developer-machine E2E test. Uses real Express routes and disposable PostgreSQL.
+// The locally installed Codex Playwright runtime is a fallback, not an app dependency.
+const assert = require('node:assert/strict');
+const {createServer} = require('node:http');
+const {once} = require('node:events');
+const path = require('node:path');
+const os = require('node:os');
+const express = require('express');
+function playwright(){
+  try{return require('playwright');}
+  catch{return require(path.join(os.homedir(),'.cache','codex-runtimes','codex-primary-runtime','dependencies','node','node_modules','playwright'));}
+}
+(async()=>{
+  const {createApp}=await import('../server/app.ts');
+  const {createPool}=await import('../server/db.ts');
+  const {getConfig}=await import('../server/config.ts');
+  const {migrate}=await import('../server/migrate.ts');
+  const {seed}=await import('../server/seed.ts');
+  const url=process.env.TEST_DATABASE_URL;
+  assert.ok(url,'TEST_DATABASE_URL is required');
+  assert.equal(new URL(url).pathname,'/pearlops_test');
+  const server=createServer();
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
+  const config=getConfig({DATABASE_URL:url,APP_ORIGIN:origin,NODE_ENV:'test',DATABASE_TLS:process.env.DATABASE_TLS});
+  const pool=createPool(config);
+  let browser;
+  try{
+    assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'pearlops_test');
+    await migrate(pool);process.env.ALLOW_DEMO_RESET='1';await seed(pool,{reset:true});
+    const app=await createApp(pool,config);
+    app.use(express.static(path.resolve('dist/web')));
+    server.on('request',app);
+    browser=await playwright().chromium.launch({channel:'chrome',headless:true});
+    const org=await browser.newPage({viewport:{width:1280,height:850}});
+    const admin=await browser.newPage({viewport:{width:1280,height:850}});
+    const pageErrors=[];
+    for(const page of [org,admin]){
+      page.on('pageerror',e=>pageErrors.push(e.message));
+      // Safe diagnostics: record status and endpoint only, never headers, bodies or tokens.
+      page.on('response',r=>{
+        const url=new URL(r.url());
+        if(url.origin===origin&&url.pathname.startsWith('/api/')&&r.status()>=400)
+          console.log('Browser API response',r.status(),url.pathname);
+      });
+      page.setDefaultTimeout(15000);
+    }
+    async function login(page,role){
+      await page.goto(origin);
+      await page.getByLabel('Demo email').fill(role+'@example.test');
+      await page.getByLabel('Password',{exact:true}).fill('PearlDemo!2026');
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    }
+    console.log('Browser step: organiser login and venue selection');
+    await login(org,'organiser');
+    await org.getByRole('heading',{name:'Venue calendar'}).waitFor();
+    await org.getByRole('combobox',{name:'Venue',exact:true}).selectOption({label:'Auditorium A'});
+    async function submit(title){
+      await org.getByLabel('Purpose').fill(title);
+      await org.getByLabel('Expected headcount').fill('30');
+      await org.getByLabel('Requirements').fill('Audio');
+      await org.getByRole('button',{name:'Submit request'}).click();
+      await org.getByText(/Request received/).waitFor();
+    }
+    console.log('Browser step: create two competing requests');
+    await submit('Browser rehearsal');
+    await submit('Browser conflict');
+    console.log('Browser step: admin approval and conflict rejection');
+    await login(admin,'admin');
+    await admin.getByRole('heading',{name:'Venue approvals'}).waitFor();
+    await admin.locator('.booking-row').filter({hasText:'Browser rehearsal'}).getByRole('button',{name:'Review'}).click();
+    await admin.getByRole('button',{name:'Approve',exact:true}).click();
+    await admin.getByText('Request approved.',{exact:true}).waitFor();
+    const conflict=admin.locator('.booking-row').filter({hasText:'Browser conflict'});
+    await conflict.getByText('Conflict',{exact:true}).waitFor();
+    await conflict.getByRole('button',{name:'Review'}).click();
+    assert.ok(await admin.getByRole('button',{name:'Approve',exact:true}).isDisabled());
+    await admin.getByLabel('Rejection reason').fill('Slot already assigned');
+    await admin.getByRole('button',{name:'Reject',exact:true}).click();
+    await admin.getByText('Request rejected.',{exact:true}).waitFor();
+    console.log('Browser step: organiser history and availability');
+    await org.getByRole('button',{name:'My requests'}).click();
+    await org.locator('.booking-row').filter({hasText:'Browser rehearsal'}).getByText('Approved',{exact:true}).waitFor();
+    await org.locator('.booking-row').filter({hasText:'Browser conflict'}).getByText('Rejected',{exact:true}).waitFor();
+    await org.getByRole('button',{name:'Venue calendar'}).click();
+    await org.getByRole('combobox',{name:'Venue',exact:true}).selectOption({label:'Auditorium A'});
+    assert.ok(await org.locator('.booking-slot').filter({hasText:'09:00–10:30'}).isDisabled());
+    console.log('Browser step: mobile theme, persistence and logout');
+    await org.setViewportSize({width:375,height:812});
+    await org.getByRole('button',{name:'Settings'}).click();
+    assert.equal(await org.getByRole('radio').count(),2);
+    await org.getByRole('radio',{name:/Professional/}).check();
+    await org.getByRole('button',{name:'Done'}).click();
+    assert.equal(await org.locator('html').getAttribute('data-theme'),'professional');
+    assert.ok(await org.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await org.reload();
+    await org.getByRole('heading',{name:'Venue calendar'}).waitFor();
+    assert.equal(await org.locator('html').getAttribute('data-theme'),'professional');
+    await org.getByRole('button',{name:'Sign out'}).click();
+    await org.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+    assert.deepEqual(pageErrors,[]);
+    console.log('PASS real browser: organiser login, two requests, admin approve/reject conflict, history, availability, mobile theme and logout.');
+  }finally{
+    if(browser)await browser.close();
+    await new Promise(resolve=>server.close(resolve));await pool.end();
+  }
+})().catch(e=>{console.error(e);process.exitCode=1;});
+

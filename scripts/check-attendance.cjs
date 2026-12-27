@@ -1,0 +1,40 @@
+// Real disposable PostgreSQL + Chrome; no secret values printed on assertion failures.
+const assert=require('node:assert/strict');const {createServer}=require('node:http');const {once}=require('node:events');const {randomBytes}=require('node:crypto');const path=require('node:path');const os=require('node:os');const express=require('express');
+function playwright(){try{return require('playwright');}catch{return require(path.join(os.homedir(),'.cache','codex-runtimes','codex-primary-runtime','dependencies','node','node_modules','playwright'));}}
+let step='setup';
+(async()=>{
+  const {createApp}=await import('../server/app.ts');const {createPool}=await import('../server/db.ts');const {getConfig}=await import('../server/config.ts');const {migrate}=await import('../server/migrate.ts');const {seed}=await import('../server/seed.ts');
+  const url=process.env.TEST_DATABASE_URL;assert.ok(url);assert.equal(new URL(url).pathname,'/pearlops_test');const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
+  const pool=createPool(getConfig({DATABASE_URL:url,APP_ORIGIN:origin,NODE_ENV:'test',DATABASE_TLS:process.env.DATABASE_TLS,COUPON_TOKEN_KEY:randomBytes(32).toString('hex')}));let browser;
+  try{
+    assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'pearlops_test');await migrate(pool);process.env.ALLOW_DEMO_RESET='1';await seed(pool,{reset:true});const app=await createApp(pool,getConfig({DATABASE_URL:url,APP_ORIGIN:origin,NODE_ENV:'test',DATABASE_TLS:process.env.DATABASE_TLS,COUPON_TOKEN_KEY:randomBytes(32).toString('hex')}));app.use(express.static(path.resolve('dist/web')));server.on('request',app);
+    browser=await playwright().chromium.launch({channel:'chrome',headless:true});const errors=[];
+    async function makePage(w=390){const p=await browser.newPage({viewport:{width:w,height:844}});p.setDefaultTimeout(20000);p.on('pageerror',()=>errors.push('Page exception'));return p;}
+    async function login(p,role){await p.goto(origin);await p.getByLabel('Demo email').fill(role+'@example.test');await p.getByLabel('Password',{exact:true}).fill('PearlDemo!2026');await p.getByRole('button',{name:'Sign in',exact:true}).click();}
+    const admin=await makePage(1280),guest=await makePage(),gate=await makePage(),attendee=await makePage();
+    step='admin creates fictional invitation';console.log('Attendance browser:',step);await login(admin,'admin');await admin.getByRole('button',{name:'Guests & logistics'}).click();await admin.getByRole('heading',{name:'Guests & logistics'}).waitFor();
+    await admin.getByLabel('Fictional guest alias').fill('Demo Browser Artist');await admin.getByLabel('Event name').fill('Demo performance');await admin.getByRole('combobox',{name:'Venue'}).selectOption({label:'Auditorium A'});await admin.getByLabel(/Logistics \(fictional/).fill('Report to demo coordinator.');await admin.getByRole('button',{name:'Register guest'}).click();await admin.getByText('Guest registered. Open the invitation below.',{exact:true}).waitFor();await admin.getByRole('button',{name:'Show invitation'}).click();const link=await admin.getByRole('textbox',{name:'Private invitation'}).inputValue();assert.ok(link.startsWith(origin+'/#invite='));
+    step='guest opens itinerary and QR without account';console.log('Attendance browser:',step);await guest.goto(link);await guest.getByRole('heading',{name:'Guest invitation'}).waitFor();await guest.getByText('Demo Browser Artist',{exact:true}).waitFor();await guest.getByText('Report to demo coordinator.',{exact:true}).waitFor();const qr=guest.getByRole('img',{name:'Scannable entry pass QR'});await qr.waitFor();const src=await qr.getAttribute('src');assert.ok(src?.startsWith('data:image/png;base64,'));const code=await guest.getByRole('textbox',{name:'Manual entry code'}).inputValue();
+    await admin.getByRole('button',{name:'Fest overview'}).click();const count=admin.locator('.metric').filter({hasText:'Unique check-ins'});await count.getByText('0',{exact:true}).waitFor();
+    step='gate image verification, confirm and duplicate denial';console.log('Attendance browser:',step);await login(gate,'gate');await gate.getByRole('heading',{name:'Verify entry pass'}).waitFor();await gate.getByLabel('Scan QR image').setInputFiles({name:'entry.png',mimeType:'image/png',buffer:Buffer.from(src.split(',')[1],'base64')});await gate.getByRole('heading',{name:'Review entry'}).waitFor();assert.equal((await pool.query('SELECT count(*)::int AS n FROM checkins')).rows[0].n,0);console.log('Attendance browser: committed check-in with withheld response, bounded timeout and same-operation retry');
+    let committed=false;
+    await gate.route('**/api/gate/checkin',async route=>{
+      const upstream=await route.fetch();committed=upstream.status()===201;
+      await new Promise(resolve=>setTimeout(resolve,17_000));
+      await route.abort().catch(()=>undefined);
+    },{times:1});
+    await gate.getByRole('button',{name:'Confirm entry'}).click();
+    await gate.getByText(/Outcome unknown. Retry the same confirmation/).waitFor({timeout:22000});
+    assert.ok(committed);assert.equal((await pool.query('SELECT count(*)::int AS n FROM checkins')).rows[0].n,1);
+    await gate.getByRole('button',{name:'Retry check-in'}).click();
+    await gate.getByRole('heading',{name:'Entry confirmed'}).waitFor();
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM checkins')).rows[0].n,1);
+    await gate.getByRole('button',{name:'Scan another'}).click();
+    async function manual(value){await gate.getByRole('textbox',{name:'Manual entry code'}).evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},value);await gate.getByRole('button',{name:'Verify pass'}).click();}
+    await manual(code);await gate.getByText('This pass has already been checked in.',{exact:true}).waitFor();assert.equal(await gate.getByRole('button',{name:'Confirm entry'}).count(),0);
+    step='attendee pass, gate history and real dashboard polling';console.log('Attendance browser:',step);await login(attendee,'attendee');await attendee.getByRole('button',{name:'My entry pass'}).click();await attendee.getByRole('button',{name:'Show entry pass'}).click();await attendee.getByRole('img',{name:'Scannable entry pass QR'}).waitFor();const entryCode=await attendee.getByRole('textbox',{name:'Manual entry code'}).inputValue();await manual(entryCode);await gate.getByRole('heading',{name:'Review entry'}).waitFor();await gate.getByRole('button',{name:'Confirm entry'}).click();await gate.getByRole('heading',{name:'Entry confirmed'}).waitFor();await gate.getByRole('button',{name:'Attendance history'}).click();await gate.getByText('Demo Browser Artist',{exact:true}).waitFor();await gate.getByText('Demo attendee',{exact:true}).waitFor();
+    await admin.bringToFront();await count.getByText('2',{exact:true}).waitFor({timeout:25000});await count.getByText('1 attendees · 1 guests',{exact:true}).waitFor();await guest.getByRole('button',{name:'Refresh invitation'}).click();await guest.getByText(/This pass cannot be reused/).waitFor();await attendee.getByRole('button',{name:'Refresh pass'}).click();await attendee.getByText(/This pass cannot be reused/).waitFor();
+    await admin.setViewportSize({width:390,height:844});for(const p of [admin,guest,gate,attendee])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile viewport overflow');assert.deepEqual(errors,[]);
+    console.log('PASS real browser: guest invitation and QR, gate review/confirmation and duplicate denial, attendee pass/manual code, refreshed pass/history and dashboard live polling, desktop/mobile.');
+  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));await pool.end();}
+})().catch(e=>{console.error('Attendance browser failed at step:',step,'('+e.name+')');process.exitCode=1;});

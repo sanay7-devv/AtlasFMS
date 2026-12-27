@@ -1,0 +1,61 @@
+{
+  "name": "atlas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev:api": "node --env-file=.env --watch server/index.ts",
+    "dev:web": "vite --host 127.0.0.1",
+    "build": "npm run typecheck && node scripts/build-web.mjs && tsc -p tsconfig.server.json",
+    "start": "node --env-file-if-exists=.env dist/server/index.js",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json",
+    "lint": "eslint server client tests vite.config.ts vite.design.config.ts",
+    "db:migrate": "node --env-file=.env server/migrate.ts",
+    "db:seed": "node --env-file=.env server/seed.ts",
+    "db:reset": "node --env-file=.env server/seed.ts --reset",
+    "test": "node --test tests/unit/*.test.ts",
+    "test:integration": "node --env-file=.env --test --test-concurrency=1 tests/integration/*.test.ts",
+    "test:browser:bookings": "node --env-file=.env scripts/check-bookings.cjs",
+    "test:browser:wallet": "node --env-file=.env scripts/check-wallet.cjs",
+    "test:browser:attendance": "node --env-file=.env scripts/check-attendance.cjs",
+    "verify:phase5-db": "node scripts/verify-phase5-db.mjs",
+    "verify:phase6-db": "node --env-file=.env scripts/verify-phase6-db.mjs",
+    "verify:phase4-db": "node scripts/verify-phase4-db.mjs",
+    "setup:coupon-key": "node scripts/setup-coupon-key.mjs",
+    "verify:phase3-db": "node scripts/verify-phase3-db.mjs",
+    "verify:phase1-db": "node scripts/verify-phase1-db.mjs",
+    "design:dev": "vite --config vite.design.config.ts",
+    "design:build": "vite build --config vite.design.config.ts && node scripts/export-design-preview.mjs",
+    "test:browser:screens": "node --env-file=.env scripts/check-screens.cjs",
+    "test:browser:startup": "node --env-file=.env scripts/check-screens.cjs --startup-only",
+    "test:browser:ui-only": "node --env-file=.env scripts/check-screens.cjs --ui-only",
+    "verify:local": "node --env-file=.env scripts/verify-local.mjs"
+  },
+  "dependencies": {
+    "express": "5.1.0",
+    "express-rate-limit": "7.5.0",
+    "google-auth-library": "9.15.1",
+    "jsqr": "1.4.0",
+    "pg": "8.16.3",
+    "qrcode": "1.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.32.0",
+    "@types/express": "5.0.3",
+    "@types/node": "22.15.30",
+    "@types/pg": "8.15.5",
+    "@types/react": "19.1.9",
+    "@types/react-dom": "19.1.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "eslint": "9.32.0",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.38.0",
+    "vite": "7.0.6"
+  }
+}

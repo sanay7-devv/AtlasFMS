@@ -1,0 +1,180 @@
+import React, { useEffect, useState, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+import { api, message, RequestError, type Fest } from './api';
+import { Appearance } from './AppearanceSettings';
+import { Brand } from './Brand';
+import { PatangMascot } from './Mascot';
+import { applyTheme, readTheme } from './appearance';
+import { BookingCalendar, BookingRequests } from './Bookings';
+import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
+import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
+
+type Role = 'attendee' | 'organiser' | 'vendor' | 'gate' | 'admin';
+type User = { id: string; displayName: string; email: string; role: Role; festId: string; clubId: string | null; vendorId: string | null };
+type Person = { id: string; displayName: string; role: Role };
+type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'attendance' | 'dashboard';
+type NavigationItem = { page: Page; label: string };
+const roles: Record<Role, { name: string; description: string }> = {
+  attendee: { name: 'Attendee', description: 'Your fest experience starts here.' },
+  organiser: { name: 'Club organiser', description: "Coordinate your club's events and spaces." },
+  vendor: { name: 'Vendor', description: 'Manage the stall assigned to your account.' },
+  gate: { name: 'Gate staff', description: 'Manage authorised entry to the fest.' },
+  admin: { name: 'Fest administrator', description: "Manage the fest's operational workflows." },
+};
+const overview: NavigationItem = { page: 'home', label: 'Overview' };
+// This describes the visible navigation only. The server still authorizes every action.
+const roleNavigation: Record<Role, NavigationItem[]> = {
+  attendee: [overview, { page: 'wallet', label: 'Wallet' }, { page: 'pass', label: 'My entry pass' }],
+  organiser: [overview, { page: 'venues', label: 'Venue calendar' }, { page: 'requests', label: 'My requests' }],
+  vendor: [overview, { page: 'scan', label: 'Verify coupon' }, { page: 'sales', label: 'Redemption history' }],
+  gate: [overview, { page: 'gate', label: 'Verify entry pass' }, { page: 'attendance', label: 'Attendance history' }],
+  admin: [overview, { page: 'venues', label: 'Venue calendar' }, { page: 'requests', label: 'Approvals' }, { page: 'guests', label: 'Guests & logistics' }, { page: 'dashboard', label: 'Fest overview' }, { page: 'people', label: 'Demo accounts' }],
+};
+const defaultPage: Record<Role, Page> = { attendee: 'wallet', organiser: 'venues', vendor: 'scan', gate: 'gate', admin: 'requests' };
+const festTime = (value: string) => new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata',
+}).format(new Date(value));
+
+function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+  const [register, setRegister] = useState(false);
+  const [google, setGoogle] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(new URLSearchParams(location.search).get('auth') === 'google-failed' ? 'Google sign-in could not be completed.' : '');
+  useEffect(() => { void api<{ googleEnabled: boolean }>('/auth/options').then(v => setGoogle(v.googleEnabled)).catch(() => undefined); }, []);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      await api(register ? '/auth/register' : '/auth/login', register ? {email, password, displayName: name} : {email, password});
+      await onSignedIn();
+    } catch (err) { setError(message(err)); }
+    finally { setBusy(false); }
+  }
+  return <main className="sign-in">
+    <section className="intro">
+      <Brand/>
+      <div className="intro-message"><PatangMascot className="intro-mascot" size={144}/><p className="eyebrow">CAMPUS FEST OPERATIONS</p><h1>Make the fest<br/>work together.</h1><p>One workspace for the people who attend, organise and run the fest.</p></div>
+    </section>
+    <section className="form-area"><div className="form-card">
+      <h2>{register ? 'Create an attendee account' : 'Sign in'}</h2>
+      <p className="muted">{register ? 'Use a fictional name and @example.test email.' : 'Use your assigned synthetic demo account.'}</p>
+      <form onSubmit={submit}>
+        {register && <label>Display name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" placeholder="Demo alias"/></label>}
+        <label>Demo email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" placeholder="attendee@example.test"/></label>
+        <label>Password<input type="password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} autoComplete={register ? 'new-password' : 'current-password'}/></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? 'Please wait.' : register ? 'Create account' : 'Sign in'}</button>
+      </form>
+      {!register && google && <a className="secondary" href="/api/auth/google/start">Continue with approved Google account</a>}
+      {!register && <details><summary>Demo account credentials</summary><p>Choose an account to fill in the synthetic credentials.</p><div className="demo-users">
+        {(Object.keys(roles) as Role[]).map(role => <button key={role} type="button" onClick={() => { setEmail(role+'@example.test'); setPassword('PearlDemo!2026'); setError(''); }}>{roles[role].name}</button>)}
+      </div></details>}
+      <button className="link-button" type="button" onClick={() => { setRegister(!register); setError(''); setPassword(''); }}>{register ? 'Back to sign in' : 'Create a demo attendee account'}</button>
+    </div></section>
+  </main>;
+}
+
+function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
+  const [fest, setFest] = useState<Fest|null>(null);
+  const [scope, setScope] = useState('');
+  const [workspaceError, setWorkspaceError] = useState('');
+  const [workspaceRetry, setWorkspaceRetry] = useState(0);
+  const [people, setPeople] = useState<Person[]|null>(null);
+  const [error, setError] = useState('');
+  const [page, setPage] = useState<Page>(defaultPage[user.role]);
+  const [busy, setBusy] = useState(false);
+  const navigation = roleNavigation[user.role];
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setWorkspaceError('');
+      try {
+        const result = await api<{fest: Fest}>('/workspace');
+        if (cancelled) return;
+        setFest(result.fest);
+        if (user.clubId) { const v = await api<{club: {name: string}}>('/clubs/'+user.clubId); if (!cancelled) setScope(v.club.name); }
+        if (user.vendorId) { const v = await api<{vendor: {name: string}}>('/vendors/'+user.vendorId); if (!cancelled) setScope(v.vendor.name); }
+      } catch (err) { if (!cancelled) setWorkspaceError(message(err)); }
+    }
+    void load(); return () => { cancelled = true; };
+  }, [user, workspaceRetry]);
+  async function openPeople() {
+    setPage('people'); setPeople(null); setError('');
+    try { const result = await api<{users: Person[]}>('/admin/people'); setPeople(result.users); }
+    catch (err) { setError(message(err)); }
+  }
+  function navigate(next: Page) {
+    if (next === 'people') { void openPeople(); return; }
+    setPage(next); setError('');
+  }
+  async function signOut() {
+    setBusy(true); setError('');
+    try { await onSignOut(); } catch (err) { setError(message(err)); } finally { setBusy(false); }
+  }
+  function renderPage() {
+    const festStatus = <p role="status">{workspaceError ? 'Fest information unavailable. Retry workspace.' : 'Loading fest information.'}</p>;
+    switch (page) {
+      case 'pass': return <AttendeePass/>;
+      case 'guests': return fest ? <GuestAdmin fest={fest}/> : festStatus;
+      case 'gate': return <GateCheckin/>;
+      case 'attendance': return <GateHistory/>;
+      case 'dashboard': return <Dashboard/>;
+      case 'wallet': return <Wallet key={user.id+'-'+user.festId} userId={user.id} festId={user.festId}/>;
+      case 'scan': return <VendorCoupons/>;
+      case 'sales': return <VendorHistory/>;
+      case 'venues': return fest ? <BookingCalendar fest={fest} admin={user.role==='admin'}/> : festStatus;
+      case 'requests': return <BookingRequests admin={user.role==='admin'}/>;
+      case 'home': return <>
+        <h1>{fest?.name ?? 'ATLAS'}</h1><p className="lead">{roles[user.role].description}</p>
+        <article className="panel"><h2>Account and access</h2><dl>
+          <div><dt>Role</dt><dd>{roles[user.role].name}</dd></div>
+          <div><dt>Demo identity</dt><dd>{user.email}</dd></div>
+          {scope && <div><dt>Assignment</dt><dd>{scope}</dd></div>}
+          {fest && <><div><dt>Fest opens (IST)</dt><dd>{festTime(fest.starts_at)}</dd></div><div><dt>Fest closes (IST)</dt><dd>{festTime(fest.ends_at)}</dd></div></>}
+        </dl>{!fest && !workspaceError && <p role="status">Loading fest information.</p>}</article>
+      </>;
+      case 'people': return <>
+        <h1>Demo accounts</h1><p className="lead">Read-only directory of synthetic accounts in this fest.</p>
+        {people ? <div className="panel table-wrap"><table><thead><tr><th>Name</th><th>Role</th></tr></thead><tbody>{people.map(p => <tr key={p.id}><td>{p.displayName}</td><td>{roles[p.role].name}</td></tr>)}</tbody></table>{!people.length && <p>No accounts found.</p>}</div> : !error && <p role="status">Loading accounts.</p>}
+      </>;
+    }
+  }
+  return <div className="workspace" data-compact-nav={navigation.length <= 3}>
+    <header className="workspace-header">
+      <Brand/>
+      <div className="workspace-context"><strong>{fest?.name ?? 'Fest workspace'}</strong><small>{navigation.find(item => item.page === page)?.label}</small></div>
+      <div className="account"><strong>{user.displayName}</strong><small>{roles[user.role].name}</small></div>
+      <div className="account-actions"><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
+    </header>
+    <aside className="sidebar"><div className="sidebar-role"><small>Workspace</small><strong>{roles[user.role].name}</strong></div><nav aria-label="Workspace">
+      {navigation.map(item => <button key={item.page} aria-current={page === item.page ? 'page' : undefined} className={page === item.page ? 'selected' : ''} onClick={() => navigate(item.page)}>{item.label}</button>)}
+    </nav></aside>
+    <div className="main-area"><main className="content">
+      {workspaceError && <div className="error" role="alert"><p>{workspaceError}</p><button className="secondary" onClick={() => setWorkspaceRetry(n => n+1)}>Retry workspace</button></div>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {renderPage()}
+    </main></div>
+  </div>;
+}
+
+function App() {
+  const [user, setUser] = useState<User|null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  async function refresh() {
+    setError('');
+    try { const data = await api<{user: User}>('/auth/me'); setUser(data.user); }
+    catch (err) { if (err instanceof RequestError && err.status === 401) { setUser(null); } else { setError(message(err)); throw err; } }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void refresh().catch(() => undefined); }, []);
+  if (loading) return <main className="center"><Brand/><p role="status">Connecting to workspace.</p></main>;
+  if (error && !user) return <main className="center"><Brand/><h1>Unable to connect</h1><p role="alert">{error}</p><button className="primary" onClick={() => void refresh().catch(() => undefined)}>Retry</button></main>;
+  return user ? <Workspace user={user} onSignOut={async () => { await api('/auth/logout', {}); setUser(null); }}/> : <SignIn onSignedIn={refresh}/>;
+}
+applyTheme(readTheme());
+const invitation = new URLSearchParams(location.hash.slice(1)).get('invite');
+createRoot(document.getElementById('root')!).render(<React.StrictMode>{invitation !== null ? <GuestInvitation invitation={invitation}/> : <App/>}</React.StrictMode>);

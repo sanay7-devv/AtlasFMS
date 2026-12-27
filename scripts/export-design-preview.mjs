@@ -1,0 +1,14 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve, basename } from 'node:path';
+const directory = resolve('dist/design');
+const htmlFile = resolve(directory,'design-preview.html');
+let html = readFileSync(htmlFile,'utf8');
+const scripts = [...html.matchAll(/<script\s+type="module"\s+crossorigin\s+src="\/assets\/([^"]+\.js)"><\/script>/g)];
+const styles = [...html.matchAll(/<link\s+rel="stylesheet"\s+crossorigin\s+href="\/assets\/([^"]+\.css)">/g)];
+if (scripts.length!==1 || styles.length!==1) throw new Error('Expected exactly one local design script and stylesheet.');
+const js = readFileSync(resolve(directory,'assets',basename(scripts[0][1])),'utf8');
+const css = readFileSync(resolve(directory,'assets',basename(styles[0][1])),'utf8');
+html=html.replace(scripts[0][0],()=>'<script type="module">'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
+html=html.replace(styles[0][0],()=>'<style>'+css.replace(/<\/style/gi,'<\\/style')+'</style>');
+writeFileSync(resolve(directory,'preview-offline.html'),html,'utf8');
+console.log('Offline design review: dist/design/preview-offline.html');
