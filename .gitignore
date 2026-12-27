@@ -1,0 +1,43 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# Private reference materials and presentation drafts (local only)
+/design_reference/
+/design_references/
+/design-reference/
+/design-references/
+*.zip
+/PITCH.md
+/review/phase6-review-input.txt
+
+# Local editor, OS, test and credential artifacts
+.vscode/
+.idea/
+Thumbs.db
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.bak
+*.tgz
+*.tar.gz
+playwright-report/
+test-results/
+
+# Local agents, hosting and authentication configuration
+/.agents/
+/.codex/
+/.aws/
+/.vercel/
+/.npmrc
