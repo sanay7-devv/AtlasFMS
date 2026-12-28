@@ -141,3 +141,11 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **Server-enforced admin controls on `fests`:** Store `closed_at` and `entry_paused_at` timestamps directly on `fests` (NULL = open, non-NULL = paused/closed), mutated only by `POST /api/admin/fest-controls` (`allow('admin')`) inside a row-locked transaction with `audit_events` rows (`fest_window_closed`, `fest_window_reopened`, `attendee_entry_paused`, `attendee_entry_resumed`).
 - **Attendee crowd-control scope:** `entry_paused_at` blocks `attendee` passes on `/gate/verify` and `/gate/checkin` (`409 ENTRY_PAUSED`) while leaving scheduled `guest` passes unaffected; `closed_at` stops wallet operations, new pass/guest creation, and all gate check-ins (`409 FEST_CLOSED`). Idempotent retries of already-committed check-ins still return their original receipt before checking `entry_paused_at`.
 - **Calendar UX for long fest windows:** Default `BookingCalendar` to today's IST date (when inside the fest) and switch from button pills to a `<select>` dropdown when `days.length > 7` to avoid rendering 60+ buttons.
+
+## 28 Dec 2026 — Toon Mela live UI redesign (Phases 1–4) on `ui-redesign`
+
+- **Branching:** Created `ui-redesign` off `feat/fest-controls-and-brand` (`4642ca3`) so all latest backend controls (`006_fest_controls.sql`) and brand updates are included with zero conflicts against `main` or `feat/fest-controls-and-brand`.
+- **Architecture kept PERN-native:** Ported the Toon Mela visual system from the supplied `design_reference.zip` into the existing Vite 7 + React 19 + Express 5 + PostgreSQL SPA rather than migrating to Next.js.
+- **Security & ledger invariants preserved:** No backend API, schema, auth, CSRF `Origin`, rate-limiting, atomic PostgreSQL row-lock, opaque encrypted QR token, or integer-paise logic was altered or weakened. Rejected mock-only shortcuts (`signInAs`, plaintext `TOONMELA|PAY|...` QR strings, debit-at-redemption).
+- **Theme compatibility:** Preserved the two existing themes (`festival` default and `professional`) so user preferences and `appearance.test.ts` remain intact.
+- **Accessible selectors preserved:** Kept all existing headings, labels, button texts, and `aria-label` contracts for compatibility with Chrome E2E suites.

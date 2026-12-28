@@ -163,3 +163,9 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 - Candidate requested: extend fest through February for hackathon submission, add admin control to close the fest window, add admin control to pause attendee entry for crowd control, and make status visible in the UI.
 - Implemented migration `006_fest_controls.sql`, `seed.ts` 60-day default (`3–90`), `POST /api/admin/fest-controls`, server enforcement in `wallet.ts`/`attendance.ts`, Admin **Fest & crowd controls** panel, workspace/gate banners, and `BookingCalendar` dropdown for >7-day fests. Verified build, lint, 17/17 unit tests, migration, and live API smoke.
 - Candidate shared screenshot showing `Service unavailable. Please retry.` (transient `503` while `dev:api --watch` queried new columns before `006_fest_controls.sql` was migrated) and requested proper documentation updates. Confirmed DB migration and live API `200` responses; updated `IMPLEMENTATION_STATUS.md`, `DECISIONS.md`, `TESTING.md`, and `PROMPT_LOG.md`.
+
+## 28 Dec 2026 — Toon Mela live UI redesign (Phases 1–4)
+
+- **Branch:** `ui-redesign` (branched off `feat/fest-controls-and-brand` `4642ca3`).
+- **Requests:** User supplied `design_reference.zip` for phased UI/design-architecture integration while preserving hackathon brief rules, backend security, and zero merge conflicts with `main`.
+- **Actions:** Backfilled Phase 1 (`f984451`) and implemented Phases 2–4 across `client/` (`tokens.css`, `Mascot.tsx`, `Brand.tsx`, `ui.tsx`, `styles.css`, `Wallet.tsx`, `wallet.css`, `Bookings.tsx`, `bookings.css`, `Attendance.tsx`, `attendance.css`). No backend/DB/schema changes in Phases 1–4. Verified `npm run build`, `npm run lint`, and `npm test` (17/17).

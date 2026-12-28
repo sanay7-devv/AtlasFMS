@@ -280,3 +280,18 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 | Transient `503 UNAVAILABLE` during live edit | Observed on UI screenshot before `006_fest_controls.sql` ran (`dev:api --watch` reloaded against old schema lacking `closed_at` / `entry_paused_at`). Resolved after migration. |
 | Live API smoke (`127.0.0.1:3001`) | PASS (`GET /api/health` 200, `GET /api/auth/options` 200, `POST /api/auth/login` 200, `GET /api/workspace` 200 with `closed_at: null, entry_paused_at: null`, `GET /api/wallet` 200 with `balancePaise: 15000`) |
 | `npm run test:integration` / `npm run verify:local` | NOT YET RUN for `006_fest_controls.sql` changes |
+
+## 28 Dec 2026 — Toon Mela live UI redesign (Phases 1–4) on `ui-redesign`
+
+- **Phase 1 (`f984451`):**
+  - `npm run build`: **PASS** (`dist/web/assets/index-C6HHSIH8.js` `401.86 kB` / `131.98 kB` gzip; CSS `28.44 kB`).
+  - `npm run lint`: **PASS**.
+  - `npm test`: **PASS** (`17/17`).
+- **Phases 2–4:**
+  - `npm run build`: **PASS** (`dist/web/assets/index-B_A-1YlU.js` `406.59 kB` / `133.40 kB` gzip; CSS `29.75 kB` / `6.46 kB` gzip; no chunk-size warning).
+  - `npm run lint`: **PASS**.
+  - `npm test`: **PASS** (`17/17`, `2519.05 ms`).
+- **Not run in this pass (required before merging `ui-redesign` → `main`):**
+  - `npm run test:integration` (PostgreSQL integration/concurrency suites)
+  - `npm run test:browser:bookings`, `test:browser:wallet`, `test:browser:attendance`, `test:browser:screens`
+  - `npm run verify:local`
