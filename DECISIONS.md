@@ -126,3 +126,18 @@ Retain Vite/React and existing CSS tokens/components instead of adding Next.js, 
 
 ## 27 Dec 2026 - Version 1 publication and UI branch
 Candidate approved publishing the current verified snapshot to private AtlasFMS. Keep main stable as V1, create ui-redesign at identical commit, future UI work in separate branch and reviewed merge. Do not claim zero conflicts. Keep complete AI disclosure, required architecture/security/test/setup docs and review findings. Exclude local design_reference variants, archive, pitch draft, raw review attachment, env, log files, generated output/dependencies, private editor and credential files. Use existing source and lockfile; no framework, auth, backend or schema changes for publishing. Current V1 already includes UI migration steps 1-3.
+
+## 2026-12-27 — Stage 1 design checkpoint
+
+- Preserve the existing production ATLAS implementation while the candidate edits a separate native Figma reconstruction. Retain Toon Mela reference branding only inside the comparison design; final ATLAS branding is a separate reviewed decision.
+- Use the exported source and user-supplied recording as the design evidence. Keep the two sets (full/source-based drafts and video-matched viewports) distinct; do not claim pixel-perfect parity.
+- The mock QR flow immediately redeems on scan and exposes demo-only controls. The real implementation must preserve server-side verification/confirmation, scoped authorization, opaque tokens, atomic PostgreSQL operations, concurrency safeguards and auditability. Reference copy/data is not a backend contract.
+- Admin/gate design and remaining states require intentional design, rather than treating the source placeholder as a finished production screen. Masked demo credentials, phone numbers and illustrative QR are deliberately nonfunctional.
+
+
+## 28 Dec 2026 — Fest window duration, admin close & crowd-control entry pause
+
+- **Non-destructive extension via migration `006_fest_controls.sql`:** Extend the default synthetic fest `ends_at` to `2027-02-28T00:00:00+05:30` instead of requiring a destructive DB reset, so existing bookings, wallets, and coupons stay intact during hackathon judging across January–February. Fresh seeds default to `60` days (allowed `3–90`).
+- **Server-enforced admin controls on `fests`:** Store `closed_at` and `entry_paused_at` timestamps directly on `fests` (NULL = open, non-NULL = paused/closed), mutated only by `POST /api/admin/fest-controls` (`allow('admin')`) inside a row-locked transaction with `audit_events` rows (`fest_window_closed`, `fest_window_reopened`, `attendee_entry_paused`, `attendee_entry_resumed`).
+- **Attendee crowd-control scope:** `entry_paused_at` blocks `attendee` passes on `/gate/verify` and `/gate/checkin` (`409 ENTRY_PAUSED`) while leaving scheduled `guest` passes unaffected; `closed_at` stops wallet operations, new pass/guest creation, and all gate check-ins (`409 FEST_CLOSED`). Idempotent retries of already-committed check-ins still return their original receipt before checking `entry_paused_at`.
+- **Calendar UX for long fest windows:** Default `BookingCalendar` to today's IST date (when inside the fest) and switch from button pills to a `<select>` dropdown when `days.length > 7` to avoid rendering 60+ buttons.

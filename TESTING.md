@@ -252,3 +252,31 @@ Figma structural audit: original pages retained; 62 native editable drafts plus 
 - npm run verify:local: PASS, all 11 exits 0 (fresh real PostgreSQL + Chrome, 17/17 unit, 5/5 integration, 4/4 browser suites, 36 role/theme cases and 260 layout checks). Evidence local-verification-2026-12-27T11-38-27-356Z.log; only disposable test database reset.
 - npm run design:build and node scripts/check-design.cjs: PASS 120 layout checks, 12 contrast pairs in each theme, keyboard/theme persistence; built offline preview.
 - Git CLI ls-remote: FAIL, local credential-manager helper could not spawn under restricted Windows terminal, terminal prompts disabled. The authenticated GitHub connector verified the initial .gitignore commit candidate author and committer. Source snapshot audit: explicit allowlist, valid UTF-8 texts, no actual environment secret value or common credential/token pattern detected; the non-example emails in tests are deliberate rejected-auth fixtures. This is a targeted secret scan, not a formal security audit. Raw logs and review attachment stay local, while findings and historic failures remain in docs.
+
+## 2026-12-27 — Stage 1 Figma checkpoint
+
+| Check | Result |
+|---|---|
+| Private v0 live preview | BLOCKED: Unauthorized; no public visibility change |
+| Local reference Next.js dependency retrieval | BLOCKED: registry DNS/network failure; no dependency installed |
+| Recording inspection | PASS: verified user-supplied local MP4, 203.5 seconds, 1918×824; sampled frames and targeted windows |
+| Native Figma file creation | PASS: 8 source-draft frames, 13 video-referenced editable viewport frames, foundations/components |
+| Figma visual inspection | PARTIAL: sampled native renders (login, student home, landing, payment warning, room conflict); corrected observed spacing/divider issues; no complete pixel-level or all-screen verification |
+| Production frontend/backend/database regressions | NOT RUN: design-only phase; no implementation change |
+| Stage 1 gate | IN PROGRESS; not approved, incomplete route/state and full-scroll coverage |
+
+Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=10-2
+
+
+## 28 Dec 2026 — Fest controls & February window verification
+
+| Check | Result |
+|---|---|
+| `npm run build` (`typecheck` + Vite web + server tsc) | PASS (exit `0`; `dist/web/assets/index-CD9nie2I.js` 401.00 kB / 131.76 kB gzip, CSS 22.48 kB / 5.08 kB gzip) |
+| `npm run lint` | PASS (exit `0`) |
+| `npm test` | PASS (`17/17` unit tests, exit `0`) |
+| `npm run db:migrate` (sandboxed) | FAIL (`ETIMEDOUT 127.0.0.1:5432`, sandbox has no host DB loopback) |
+| `npm run db:migrate` (host loopback) | PASS (`Migrations complete`; `006_fest_controls.sql` applied; `ends_at = 2027-02-27T18:30:00.000Z` / `2027-02-28T00:00:00+05:30`) |
+| Transient `503 UNAVAILABLE` during live edit | Observed on UI screenshot before `006_fest_controls.sql` ran (`dev:api --watch` reloaded against old schema lacking `closed_at` / `entry_paused_at`). Resolved after migration. |
+| Live API smoke (`127.0.0.1:3001`) | PASS (`GET /api/health` 200, `GET /api/auth/options` 200, `POST /api/auth/login` 200, `GET /api/workspace` 200 with `closed_at: null, entry_paused_at: null`, `GET /api/wallet` 200 with `balancePaise: 15000`) |
+| `npm run test:integration` / `npm run verify:local` | NOT YET RUN for `006_fest_controls.sql` changes |
