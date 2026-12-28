@@ -51,8 +51,8 @@
   --status-expired-bg: var(--surface-subtle);
   --status-expired-fg: var(--muted);
 
-  /* Offline-safe reliable system stack (no external font CDN needed for ₹0 / offline). */
-  --font-ui: system-ui, "Segoe UI", sans-serif;
+  /* Matches design_reference (Baloo 2 display + Nunito UI) with offline-safe system fallback. */
+  --font-ui: "Nunito", system-ui, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --font-body: 15px;
   --font-small: 13px;
@@ -74,7 +74,7 @@
   --frame: 1px solid var(--border);
   --lift: none;
   --control-lift: none;
-  --display: var(--font-ui);
+  --display: "Baloo 2", "Nunito", system-ui, "Segoe UI", sans-serif;
   --display-weight: 700;
   --tracking: -0.022em;
   --highlight: var(--accent-soft);
