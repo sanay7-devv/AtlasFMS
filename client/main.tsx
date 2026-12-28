@@ -12,6 +12,7 @@ import {
   ChartIcon,
   EyeIcon,
   EyeOffIcon,
+  GoogleIcon,
   GuestIcon,
   HistoryIcon,
   HomeIcon,
@@ -92,6 +93,7 @@ const demoDesks: { role: Role; label: string; subtitle: string }[] = [
 function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [register, setRegister] = useState(false);
   const [google, setGoogle] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -147,7 +149,25 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
             {!busy && <ArrowRightIcon width={18} height={18}/>}
           </button>
         </form>
-        {!register && google && <a className="secondary" href="/api/auth/google/start">Continue with approved Google account</a>}
+        {!register && <>
+          <div className="signin-divider" aria-hidden="true"><span>OR</span></div>
+          {google ? (
+            <a className="secondary google-btn" href="/api/auth/google/start">
+              <GoogleIcon/>
+              <span>Sign in with Google</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="secondary google-btn"
+              onClick={() => setGoogleNotice('Google OAuth backend is ready. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_TEST_SUBJECT, and GOOGLE_REDIRECT_URI to .env to enable live Google sign-in.')}
+            >
+              <GoogleIcon/>
+              <span>Sign in with Google</span>
+            </button>
+          )}
+          {googleNotice && <p className="google-notice" role="status">{googleNotice}</p>}
+        </>}
         <p className="signin-switch">
           {register ? 'Already have an account? ' : 'New to ATLAS? '}
           <button className="link-button inline-link" type="button" onClick={() => { setRegister(!register); setError(''); setPassword(''); }}>{register ? 'Back to sign in' : 'Create a demo attendee account'}</button>
