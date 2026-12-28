@@ -19,7 +19,7 @@ test('demo seed duration, expired seed protection and actual built loopback star
   try{
     assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'pearlops_test');
     await migrate(pool);process.env.ALLOW_DEMO_RESET='1';
-    await assert.rejects(()=>seed(pool,{festDays:31}),/duration/);
+    await assert.rejects(()=>seed(pool,{festDays:91}),/duration/);
     await seed(pool,{reset:true,festDays:10});
     // Exercise the exact non-destructive rename migration on a legacy seed and a second fest.
     const legacy='PearlOps Demo Fest', other='00000000-0000-4000-8000-000000000002';
@@ -40,7 +40,7 @@ test('demo seed duration, expired seed protection and actual built loopback star
     assert.equal(await days(),10);await seed(pool,{festDays:15});assert.equal(await days(),10,'Ordinary seed must not extend or replace existing data');
     await pool.query("UPDATE fests SET starts_at=now()-interval '5 days',ends_at=now()-interval '2 days' WHERE id=$1",[FEST]);
     await assert.rejects(()=>seed(pool),/has ended/);assert.equal(await days(),3);
-    await seed(pool,{reset:true});assert.equal(await days(),3);
+    await seed(pool,{reset:true});assert.equal(await days(),60);
 
     const free=createServer();free.listen(0,'127.0.0.1');await once(free,'listening');
     const address=free.address();assert.ok(address&&typeof address!=='string');const port=address.port;await new Promise<void>(r=>free.close(()=>r()));

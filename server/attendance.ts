@@ -16,10 +16,16 @@ const notFound=()=>new ApiError(404,'INVALID_PASS','Entry pass not found.');
 const expired=()=>new ApiError(409,'EXPIRED','Entry pass has expired.');
 const used=()=>new ApiError(409,'ALREADY_CHECKED_IN','This pass has already been checked in.');
 const duplicate=()=>new ApiError(409,'REQUEST_ID_USED','Request identifier already used with different details.');
-type Window={starts_at:Date;ends_at:Date;closed:boolean};
+const controlsInput=z.object({festClosed:z.boolean().optional(),entryPaused:z.boolean().optional()}).strict().refine(v=>v.festClosed!==undefined||v.entryPaused!==undefined,'Specify festClosed or entryPaused.');
+type Window={starts_at:Date;ends_at:Date;closed:boolean;manually_closed:boolean};
 async function window(db:pg.PoolClient,festId:string){
-  const f=(await db.query<Window>('SELECT starts_at,ends_at,clock_timestamp()>=ends_at AS closed FROM fests WHERE id=$1',[festId])).rows[0];
-  if(!f||f.closed)throw new ApiError(409,'FEST_CLOSED','The demo fest is closed.');return f;
+  const f=(await db.query<Window>('SELECT starts_at,ends_at,(clock_timestamp()>=ends_at OR closed_at IS NOT NULL) AS closed,closed_at IS NOT NULL AS manually_closed FROM fests WHERE id=$1',[festId])).rows[0];
+  if(!f||f.closed)throw new ApiError(409,'FEST_CLOSED',f?.manually_closed?'The fest window has been closed by the administrator.':'The demo fest is closed.');return f;
+}
+async function checkEntryControls(db:pg.Pool|pg.PoolClient,festId:string,kind:'guest'|'attendee'){
+  const c=(await db.query<{closed:boolean;entry_paused:boolean}>('SELECT closed_at IS NOT NULL AS closed,entry_paused_at IS NOT NULL AS entry_paused FROM fests WHERE id=$1',[festId])).rows[0];
+  if(c?.closed)throw new ApiError(409,'FEST_CLOSED','The fest window has been closed by the administrator.');
+  if(kind==='attendee'&&c?.entry_paused)throw new ApiError(409,'ENTRY_PAUSED','Attendee entry is currently paused by the administrator due to crowd control.');
 }
 async function createPass(db:pg.PoolClient,key:Buffer,festId:string,person:{attendeeId:string|null;guestId:string|null},f:Window){
   const id=randomUUID(),code=newEntryCode('pass');
@@ -95,13 +101,14 @@ export function attendanceRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:
   });
   router.post('/gate/verify',authenticate,allow('gate'),ready,async(req,res)=>{
     const u=principal(res),{code}=parse(verifyInput,req.body),p=await findPass(pool,u,code);
-    if(await priorCheckin(pool,p.id))throw used();validTime(p);res.json({passId:p.id,kind:p.kind,name:p.name,expiresAt:p.expires_at});
+    if(await priorCheckin(pool,p.id))throw used();validTime(p);await checkEntryControls(pool,u.festId,p.kind);res.json({passId:p.id,kind:p.kind,name:p.name,expiresAt:p.expires_at});
   });
   router.post('/gate/checkin',authenticate,allow('gate'),ready,async(req,res)=>{
     const u=principal(res),input=parse(checkinInput,req.body);
     const result=await transaction(pool,async db=>{
       await db.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');const p=await findPass(db,u,input.code,true);
       const old=await priorCheckin(db,p.id);if(old){if(old.gate_user_id===u.id&&old.request_id===input.requestId)return {receipt:checkinReceipt(p,old),replayed:true};throw used();}
+      await checkEntryControls(db,u.festId,p.kind);
       const time=(await db.query<Pick<PassRecord,'not_started'|'expired'>>('SELECT clock_timestamp()<valid_from AS not_started,clock_timestamp()>=expires_at AS expired FROM entry_passes WHERE id=$1',[p.id])).rows[0]!;validTime(time);
       const inserted=(await db.query<Checkin>(`INSERT INTO checkins(pass_id,fest_id,gate_user_id,request_id)
         SELECT id,fest_id,$2::uuid,$3::uuid FROM entry_passes WHERE id=$1::uuid AND valid_from<=clock_timestamp() AND expires_at>clock_timestamp()
@@ -115,16 +122,30 @@ export function attendanceRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:
       FROM checkins c JOIN entry_passes p ON p.id=c.pass_id LEFT JOIN guests g ON g.id=p.guest_id LEFT JOIN users a ON a.id=p.attendee_id
       WHERE c.fest_id=$1 AND c.gate_user_id=$2 ORDER BY c.checked_at DESC LIMIT 100`,[u.festId,u.id])).rows;res.json({items});
   });
+  router.post('/admin/fest-controls',authenticate,allow('admin'),async(req,res)=>{
+    const u=principal(res),input=parse(controlsInput,req.body);
+    const controls=await transaction(pool,async db=>{
+      const current=(await db.query<{closed_at:Date|null;entry_paused_at:Date|null}>('SELECT closed_at,entry_paused_at FROM fests WHERE id=$1 FOR UPDATE',[u.festId])).rows[0];
+      if(!current)throw new ApiError(404,'NOT_FOUND','Fest not found.');
+      const nextClosed=input.festClosed===undefined?current.closed_at:(input.festClosed?(current.closed_at??new Date()):null);
+      const nextPaused=input.entryPaused===undefined?current.entry_paused_at:(input.entryPaused?(current.entry_paused_at??new Date()):null);
+      const updated=(await db.query<{closed_at:Date|null;entry_paused_at:Date|null}>('UPDATE fests SET closed_at=$2,entry_paused_at=$3 WHERE id=$1 RETURNING closed_at,entry_paused_at',[u.festId,nextClosed,nextPaused])).rows[0]!;
+      if(input.festClosed!==undefined)await db.query("INSERT INTO audit_events(fest_id,actor_id,action,entity_type,entity_id) VALUES($1,$2,$3,'fest',$1)",[u.festId,u.id,input.festClosed?'fest_window_closed':'fest_window_reopened']);
+      if(input.entryPaused!==undefined)await db.query("INSERT INTO audit_events(fest_id,actor_id,action,entity_type,entity_id) VALUES($1,$2,$3,'fest',$1)",[u.festId,u.id,input.entryPaused?'attendee_entry_paused':'attendee_entry_resumed']);
+      return {festClosed:Boolean(updated.closed_at),closedAt:updated.closed_at,entryPaused:Boolean(updated.entry_paused_at),entryPausedAt:updated.entry_paused_at};
+    });res.json(controls);
+  });
   router.get('/admin/dashboard',authenticate,allow('admin'),async(_req,res)=>{
     const u=principal(res);const snapshot=await transaction(pool,async db=>{
       await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+      const fest=(await db.query<{closed_at:Date|null;entry_paused_at:Date|null}>('SELECT closed_at,entry_paused_at FROM fests WHERE id=$1',[u.festId])).rows[0];
       const bookings=(await db.query("SELECT count(*) FILTER(WHERE status='pending')::int AS pending,count(*) FILTER(WHERE status='approved')::int AS approved,count(*) FILTER(WHERE status='rejected')::int AS rejected FROM booking_requests WHERE fest_id=$1",[u.festId])).rows[0];
       const sales=(await db.query('SELECT coalesce(sum(amount_paise),0)::text AS total,count(*)::int AS count FROM coupon_redemptions WHERE fest_id=$1',[u.festId])).rows[0];
       const attendance=(await db.query(`SELECT count(*) FILTER(WHERE p.guest_id IS NOT NULL)::int AS guests,count(*) FILTER(WHERE p.attendee_id IS NOT NULL)::int AS attendees,count(*)::int AS total FROM checkins c JOIN entry_passes p ON p.id=c.pass_id WHERE c.fest_id=$1`,[u.festId])).rows[0];
       const merchants=(await db.query(`SELECT v.id,v.name,coalesce(sum(r.amount_paise),0)::text AS total,count(r.coupon_id)::int AS count FROM vendors v LEFT JOIN coupon_redemptions r ON (r.fest_id,r.vendor_id)=(v.fest_id,v.id) WHERE v.fest_id=$1 GROUP BY v.id,v.name ORDER BY v.name`,[u.festId])).rows;
-      const recent=(await db.query(`SELECT action,entity_type,occurred_at,id::text FROM audit_events WHERE fest_id=$1 AND action IN ('booking_approved','booking_rejected','coupon_redeemed','guest_registered','entry_checked_in') ORDER BY occurred_at DESC,id DESC LIMIT 15`,[u.festId])).rows;
+      const recent=(await db.query(`SELECT action,entity_type,occurred_at,id::text FROM audit_events WHERE fest_id=$1 AND action IN ('booking_approved','booking_rejected','coupon_redeemed','guest_registered','entry_checked_in','fest_window_closed','fest_window_reopened','attendee_entry_paused','attendee_entry_resumed') ORDER BY occurred_at DESC,id DESC LIMIT 15`,[u.festId])).rows;
       const updatedAt=(await db.query('SELECT transaction_timestamp() AS at')).rows[0].at;
-      return {bookings,sales,attendance,merchants,recent,updatedAt};
+      return {bookings,sales,attendance,merchants,recent,updatedAt,controls:{festClosed:Boolean(fest?.closed_at),closedAt:fest?.closed_at??null,entryPaused:Boolean(fest?.entry_paused_at),entryPausedAt:fest?.entry_paused_at??null}};
     });res.json(snapshot);
   });
   return router;

@@ -26,8 +26,8 @@ async function lockWallet(db:pg.PoolClient,u:Principal){
   return (await db.query<{balance_paise:number}>('SELECT balance_paise FROM wallets WHERE fest_id=$1 AND user_id=$2 FOR UPDATE',[u.festId,u.id])).rows[0]!.balance_paise;
 }
 async function festWindow(db:pg.PoolClient,u:Principal){
-  const f=(await db.query<{active:boolean;ends_at:Date}>('SELECT clock_timestamp()>=starts_at AND clock_timestamp()<ends_at AS active,ends_at FROM fests WHERE id=$1',[u.festId])).rows[0];
-  if(!f?.active)throw new ApiError(409,'FEST_CLOSED','Mock wallet operations are available during the configured demo fest.');
+  const f=(await db.query<{active:boolean;ends_at:Date;closed_at:Date|null}>('SELECT clock_timestamp()>=starts_at AND clock_timestamp()<ends_at AND closed_at IS NULL AS active,ends_at,closed_at FROM fests WHERE id=$1',[u.festId])).rows[0];
+  if(!f?.active)throw new ApiError(409,'FEST_CLOSED',f?.closed_at?'The fest window has been closed by the administrator.':'Mock wallet operations are available during the configured demo fest.');
   return f;
 }
 type Operation={kind:'topup'|'coupon_issued';amount_paise:number;balance_after_paise:number;coupon_id:string|null;vendor_id:string|null};

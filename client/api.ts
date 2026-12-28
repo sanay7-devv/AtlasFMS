@@ -17,4 +17,4 @@ export async function api<T>(path:string,body?:unknown):Promise<T>{
   return data as T;
 }
 export const message=(error:unknown)=>error instanceof Error?error.message:'Something went wrong.';
-export type Fest={name:string;starts_at:string;ends_at:string};
+export type Fest={name:string;starts_at:string;ends_at:string;closed_at?:string|null;entry_paused_at?:string|null};
