@@ -61,7 +61,7 @@ export function eventRoutes(
         endsAt: row.ends_at,
         capacity: row.capacity,
         remainingSeats: Math.max(0, row.capacity - Number(row.confirmed_count)),
-        studentFeePaise: row.student_fee_paise,
+        studentFeePaise: 0,
         outsiderFeePaise: row.outsider_fee_paise,
       })),
     });
@@ -91,7 +91,7 @@ export function eventRoutes(
     const events = result.rows.map(row => {
       const confirmed = Number(row.confirmed_count);
       const waitlisted = Number(row.waitlisted_count);
-      const myFeePaise = u.role === 'outsider' ? row.outsider_fee_paise : row.student_fee_paise;
+      const myFeePaise = u.role === 'outsider' ? row.outsider_fee_paise : 0;
       return {
         id: row.id,
         title: row.title,
@@ -103,7 +103,7 @@ export function eventRoutes(
         confirmedCount: confirmed,
         waitlistedCount: waitlisted,
         remainingSeats: Math.max(0, row.capacity - confirmed),
-        studentFeePaise: row.student_fee_paise,
+        studentFeePaise: 0,
         outsiderFeePaise: row.outsider_fee_paise,
         myFeePaise,
         myPass: row.pass_id ? {
@@ -163,7 +163,8 @@ export function eventRoutes(
         SELECT count(*)::text AS count FROM event_passes WHERE event_id = $1 AND status = 'confirmed'
       `, [eventId])).rows[0]!.count);
 
-      const feePaise = u.role === 'outsider' ? eventRow.outsider_fee_paise : eventRow.student_fee_paise;
+      // Students always register and enter free; only outsiders pay event fees.
+      const feePaise = u.role === 'outsider' ? eventRow.outsider_fee_paise : 0;
       const passId = randomUUID();
 
       if (confirmedCount >= eventRow.capacity) {

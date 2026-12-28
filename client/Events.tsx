@@ -88,7 +88,8 @@ export function EventsCatalog({ isOutsider }: { isOutsider: boolean }) {
       } else if (res.feePaidPaise > 0) {
         setNotice(`Pass confirmed for ${ev.title} (${rupees(res.feePaidPaise)} deducted from mock wallet). Open View QR to show at the gate.`);
       } else {
-        setNotice(`Registered free for ${ev.title}! Open View QR to show at the gate.`);
+        setNotice(`Entry QR ready for ${ev.title}! Free for students.`);
+        if (!isOutsider) void openPass(res.passId);
       }
       await refresh();
     } catch (e) {
@@ -124,8 +125,8 @@ export function EventsCatalog({ isOutsider }: { isOutsider: boolean }) {
         title="Events & shows"
         description={
           isOutsider
-            ? 'Pay mock fees for fest events, proshows, and comedy nights. Your QR pass unlocks direct entry.'
-            : 'Fest events are free for students. Grab mock passes for proshows and comedy nights and show your QR at entry.'
+            ? 'Mock registration fees apply for outsiders only. Confirm a pass to unlock your entry QR code.'
+            : 'Entry and event registration are always free for students. No pass purchase needed — get your entry QR code directly.'
         }
         actions={<button className="secondary" onClick={() => void refresh()}>Refresh</button>}
       />
@@ -165,7 +166,7 @@ export function EventsCatalog({ isOutsider }: { isOutsider: boolean }) {
                 <div className="event-ticket-top">
                   <span className="event-category-pill">{categoryLabel[ev.category]}</span>
                   <strong className="event-price text-money">
-                    {ev.myFeePaise === 0 ? 'FREE' : rupees(ev.myFeePaise)}
+                    {isOutsider ? (ev.outsiderFeePaise === 0 ? 'FREE' : rupees(ev.outsiderFeePaise)) : 'FREE'}
                   </strong>
                 </div>
                 <h2 className="event-title">{ev.title}</h2>
@@ -200,9 +201,11 @@ export function EventsCatalog({ isOutsider }: { isOutsider: boolean }) {
                         ? 'Processing…'
                         : full
                           ? 'Join waitlist'
-                          : ev.myFeePaise === 0
-                            ? 'Register free'
-                            : `Buy mock pass (${rupees(ev.myFeePaise)})`}
+                          : !isOutsider
+                            ? 'Get entry QR'
+                            : ev.myFeePaise === 0
+                              ? 'Register free'
+                              : `Buy mock pass (${rupees(ev.myFeePaise)})`}
                     </button>
                   )}
                 </div>

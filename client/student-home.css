@@ -1,0 +1,268 @@
+.student-home {
+  display: grid;
+  gap: 24px;
+}
+.student-home-hero {
+  display: grid;
+  gap: 6px;
+}
+.student-home-hero .eyebrow { margin: 0; }
+.student-home-hero h1 {
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.15;
+}
+.student-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  gap: 24px;
+  align-items: start;
+}
+.wallet-home-card {
+  overflow: hidden;
+  border: 2px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 0 var(--stroke);
+}
+.wallet-home-body {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+}
+.wallet-home-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wallet-home-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wallet-home-balance {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: clamp(32px, 4vw, 42px);
+  line-height: 1.05;
+  color: var(--ink);
+}
+.wallet-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wallet-history-link:hover { background: var(--surface-subtle); }
+.wallet-home-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.demo-money-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1.5px solid var(--stroke);
+  border-radius: 999px;
+  background: var(--mustard);
+  color: var(--on-mustard);
+  font-size: 12px;
+  font-weight: 700;
+}
+.wallet-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.wallet-pay-btn {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 10px;
+  gap: 8px;
+}
+.wallet-topup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 2px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--mustard);
+  color: var(--on-mustard);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 0 var(--stroke);
+}
+.wallet-topup-btn:hover { filter: brightness(0.96); }
+.wallet-pending-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border: none;
+  border-top: 2px solid var(--stroke);
+  background: var(--mustard-soft);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.wallet-pending-strip:hover { filter: brightness(0.98); }
+.wallet-pending-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.wallet-pending-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.wallet-pending-copy strong { font-size: 14px; }
+.wallet-pending-copy small { font-size: 13px; color: var(--muted); }
+.wallet-pending-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.student-pass-column {
+  display: grid;
+  gap: 10px;
+}
+.student-section-heading {
+  font-family: var(--display);
+  font-size: 20px;
+  margin: 0;
+}
+.student-home-pass-stub {
+  --stub-w: 3.75rem;
+  box-shadow: none;
+}
+.student-pass-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.student-pass-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.student-pass-title {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: 19px;
+}
+.student-pass-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 2px dashed var(--border);
+}
+.student-pass-meta div { display: grid; gap: 2px; }
+.student-pass-meta dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.student-pass-meta dd { margin: 0; font-size: 13px; font-weight: 700; }
+.student-pass-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.student-pass-open:hover { color: var(--accent); }
+.student-pass-open-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.student-events-preview {
+  display: grid;
+  gap: 12px;
+}
+.student-events-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.student-events-head h2 { margin: 0; font-size: 20px; }
+.student-events-list {
+  display: grid;
+  border: 2px solid var(--stroke);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.student-event-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.student-event-row:last-child { border-bottom: none; }
+.student-event-row:hover { background: var(--surface-subtle); }
+.student-event-time { font-size: 13px; font-weight: 700; color: var(--muted); }
+.student-event-copy { display: grid; gap: 2px; min-width: 0; }
+.student-event-copy strong { font-size: 15px; }
+.student-event-copy small { font-size: 13px; color: var(--muted); }
+.student-event-price { font-size: 14px; font-weight: 700; color: var(--accent); }
+
+@media (max-width: 960px) {
+  .student-home-grid { grid-template-columns: minmax(0, 1fr); }
+  .student-event-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .student-event-time { display: none; }
+}

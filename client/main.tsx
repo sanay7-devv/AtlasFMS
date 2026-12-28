@@ -1,6 +1,7 @@
 import React, { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './workspace-shell.css';
 import { api, message, RequestError, type Fest } from './api';
 import { Appearance, ThemeToggleButton } from './AppearanceSettings';
 import { ATLAS_FULL_FORM, Brand } from './Brand';
@@ -8,8 +9,10 @@ import { PatangMascot } from './Mascot';
 import { PageHeader, StatusBadge } from './ui';
 import {
   ArrowRightIcon,
+  BellIcon,
   CalendarIcon,
   ChartIcon,
+  ChevronDownIcon,
   EyeIcon,
   EyeOffIcon,
   GoogleIcon,
@@ -17,10 +20,14 @@ import {
   HistoryIcon,
   HomeIcon,
   InboxIcon,
+  LogOutIcon,
   ReceiptIcon,
   ScanIcon,
+  SearchIcon,
+  SettingsIcon,
   ShieldCheckIcon,
   StoreIcon,
+  SwitchIcon,
   TicketIcon,
   UserIcon,
   UsersIcon,
@@ -32,12 +39,14 @@ import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
 import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
 import { EventsCatalog, ShowGateCheckin } from './Events';
 import { Landing } from './Landing';
+import { StudentHome } from './StudentHome';
 
 type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = { id: string; displayName: string; email: string; role: Role; festId: string; clubId: string | null; vendorId: string | null };
 type Person = { id: string; displayName: string; role: Role };
-type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'events' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard';
+type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'events' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings';
 type NavigationItem = { page: Page; label: string; shortLabel?: string; icon: () => ReactNode };
+type WorkspaceAlert = { id: string; title: string; detail: string; tone: 'info' | 'warning' | 'success' | 'danger'; targetPage: string; createdAt: string };
 
 const roles: Record<Role, { name: string; description: string; icon: () => ReactNode }> = {
   attendee: { name: 'Student', description: 'Free fest event registrations, mock wallet, and show passes.', icon: () => <UserIcon /> },
@@ -48,40 +57,36 @@ const roles: Record<Role, { name: string; description: string; icon: () => React
   admin: { name: 'Fest administrator', description: "Manage the fest's operational workflows.", icon: () => <ChartIcon /> },
 };
 
-const overview: NavigationItem = { page: 'home', label: 'Overview', shortLabel: 'Home', icon: () => <HomeIcon /> };
 // This describes the visible navigation only. The server still authorizes every action.
+// Overview is intentionally placed inside Settings for every workspace.
 const roleNavigation: Record<Role, NavigationItem[]> = {
   attendee: [
-    overview,
-    { page: 'events', label: 'Events & shows', shortLabel: 'Events', icon: () => <TicketIcon /> },
-    { page: 'wallet', label: 'Wallet', shortLabel: 'Wallet', icon: () => <WalletIcon /> },
-    { page: 'pass', label: 'My entry pass', shortLabel: 'Pass', icon: () => <ShieldCheckIcon /> },
+    { page: 'home', label: 'Home', shortLabel: 'Home', icon: () => <HomeIcon /> },
+    { page: 'events', label: 'Events', shortLabel: 'Events', icon: () => <CalendarIcon /> },
+    { page: 'wallet', label: 'Pay', shortLabel: 'Pay', icon: () => <WalletIcon /> },
+    { page: 'pass', label: 'Passes', shortLabel: 'Passes', icon: () => <TicketIcon /> },
   ],
   outsider: [
-    overview,
-    { page: 'events', label: 'Events & shows', shortLabel: 'Events', icon: () => <TicketIcon /> },
-    { page: 'wallet', label: 'Wallet', shortLabel: 'Wallet', icon: () => <WalletIcon /> },
-    { page: 'pass', label: 'My entry pass', shortLabel: 'Pass', icon: () => <ShieldCheckIcon /> },
+    { page: 'home', label: 'Home', shortLabel: 'Home', icon: () => <HomeIcon /> },
+    { page: 'events', label: 'Events', shortLabel: 'Events', icon: () => <CalendarIcon /> },
+    { page: 'wallet', label: 'Pay', shortLabel: 'Pay', icon: () => <WalletIcon /> },
+    { page: 'pass', label: 'Passes', shortLabel: 'Passes', icon: () => <TicketIcon /> },
   ],
   organiser: [
-    overview,
     { page: 'venues', label: 'Venue calendar', shortLabel: 'Venues', icon: () => <CalendarIcon /> },
     { page: 'requests', label: 'My requests', shortLabel: 'Requests', icon: () => <InboxIcon /> },
   ],
   vendor: [
-    overview,
     { page: 'scan', label: 'Verify coupon', shortLabel: 'Scan', icon: () => <ScanIcon /> },
     { page: 'sales', label: 'Redemption history', shortLabel: 'Sales', icon: () => <ReceiptIcon /> },
   ],
   gate: [
-    overview,
     { page: 'gate', label: 'Verify entry pass', shortLabel: 'Main', icon: () => <ScanIcon /> },
     { page: 'proshow', label: 'Proshow entry', shortLabel: 'Proshow', icon: () => <TicketIcon /> },
     { page: 'comedy', label: 'Comedy entry', shortLabel: 'Comedy', icon: () => <TicketIcon /> },
     { page: 'attendance', label: 'Attendance history', shortLabel: 'History', icon: () => <HistoryIcon /> },
   ],
   admin: [
-    overview,
     { page: 'venues', label: 'Venue calendar', shortLabel: 'Venues', icon: () => <CalendarIcon /> },
     { page: 'requests', label: 'Approvals', shortLabel: 'Approvals', icon: () => <InboxIcon /> },
     { page: 'guests', label: 'Guests & logistics', shortLabel: 'Guests', icon: () => <GuestIcon /> },
@@ -89,7 +94,7 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
   ],
 };
-const defaultPage: Record<Role, Page> = { attendee: 'wallet', outsider: 'events', organiser: 'venues', vendor: 'scan', gate: 'gate', admin: 'requests' };
+const defaultPage: Record<Role, Page> = { attendee: 'home', outsider: 'home', organiser: 'venues', vendor: 'scan', gate: 'gate', admin: 'requests' };
 const festTime = (value: string) => new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata',
 }).format(new Date(value));
@@ -250,7 +255,22 @@ const workspaceSummaries: { role: Role; title: string; subtitle: string }[] = [
   </div>;
 }
 
-function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'AT';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+}
+
+function Workspace({
+  user,
+  onSignOut,
+  onSwitchRole,
+}: {
+  user: User;
+  onSignOut: () => Promise<void>;
+  onSwitchRole: (role: Role) => Promise<void>;
+}) {
   const [fest, setFest] = useState<Fest | null>(null);
   const [scope, setScope] = useState('');
   const [workspaceError, setWorkspaceError] = useState('');
@@ -259,8 +279,37 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
   const [error, setError] = useState('');
   const [page, setPage] = useState<Page>(defaultPage[user.role]);
   const [busy, setBusy] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [alerts, setAlerts] = useState<WorkspaceAlert[]>([]);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const navigation = roleNavigation[user.role];
-  const activeItem = navigation.find(item => item.page === page) ?? navigation[0]!;
+  const activeItem =
+    page === 'settings'
+      ? { page: 'settings' as Page, label: 'Settings', shortLabel: 'Settings', icon: () => <SettingsIcon /> }
+      : (navigation.find(item => item.page === page) ?? navigation[0]!);
+
+  useEffect(() => {
+    setPage(defaultPage[user.role]);
+    setSearchQuery('');
+    setBellOpen(false);
+    setProfileOpen(false);
+  }, [user.id, user.role]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === '/' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        document.getElementById('workspace-search')?.focus();
+      } else if (e.key === 'Escape') {
+        setBellOpen(false);
+        setProfileOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -273,14 +322,27 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
         if (user.vendorId) { const v = await api<{ vendor: { name: string } }>('/vendors/' + user.vendorId); if (!cancelled) setScope(v.vendor.name); }
       } catch (err) { if (!cancelled) setWorkspaceError(message(err)); }
     }
-    void load(); return () => { cancelled = true; };
+    async function loadAlerts() {
+      try {
+        const res = await api<{ items: WorkspaceAlert[] }>('/notifications');
+        if (!cancelled) setAlerts(res.items);
+      } catch {
+        if (!cancelled) setAlerts([]);
+      }
+    }
+    void load();
+    void loadAlerts();
+    return () => { cancelled = true; };
   }, [user, workspaceRetry]);
+
   async function openPeople() {
     setPage('people'); setPeople(null); setError('');
     try { const result = await api<{ users: Person[] }>('/admin/people'); setPeople(result.users); }
     catch (err) { setError(message(err)); }
   }
   function navigate(next: Page) {
+    setBellOpen(false);
+    setProfileOpen(false);
     if (next === 'people') { void openPeople(); return; }
     setPage(next); setError('');
   }
@@ -288,9 +350,32 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
     setBusy(true); setError('');
     try { await onSignOut(); } catch (err) { setError(message(err)); } finally { setBusy(false); }
   }
+  async function switchRole(targetRole: Role) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setProfileOpen(false);
+    try {
+      await onSwitchRole(targetRole);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
   function renderPage() {
     const festStatus = <p role="status">{workspaceError ? 'Fest information unavailable. Retry workspace.' : 'Loading fest information.'}</p>;
     switch (page) {
+      case 'home':
+        return (
+          <StudentHome
+            displayName={user.displayName}
+            isOutsider={user.role === 'outsider'}
+            festName={fest?.name ?? "ATLAS '27"}
+            searchQuery={searchQuery}
+            onNavigate={target => navigate(target)}
+          />
+        );
       case 'pass': return <AttendeePass/>;
       case 'events': return <EventsCatalog isOutsider={user.role === 'outsider'}/>;
       case 'guests': return fest ? <GuestAdmin fest={fest}/> : festStatus;
@@ -304,15 +389,40 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
       case 'sales': return <VendorHistory/>;
       case 'venues': return fest ? <BookingCalendar fest={fest} admin={user.role === 'admin'}/> : festStatus;
       case 'requests': return <BookingRequests admin={user.role === 'admin'}/>;
-      case 'home': return <>
-        <PageHeader eyebrow="WORKSPACE OVERVIEW" title={fest?.name ?? 'ATLAS'} description={roles[user.role].description}/>
-        <article className="panel"><h2>Account and access</h2><dl>
-          <div><dt>Role</dt><dd>{roles[user.role].name}</dd></div>
-          <div><dt>Demo identity</dt><dd>{user.email}</dd></div>
-          {scope && <div><dt>Assignment</dt><dd>{scope}</dd></div>}
-          {fest && <><div><dt>Fest opens (IST)</dt><dd>{festTime(fest.starts_at)}</dd></div><div><dt>Fest closes (IST)</dt><dd>{festTime(fest.ends_at)}</dd></div></>}
-        </dl>{!fest && !workspaceError && <p role="status">Loading fest information.</p>}</article>
-      </>;
+      case 'settings':
+        return (
+          <div className="settings-grid">
+            <PageHeader
+              eyebrow="SETTINGS & OVERVIEW"
+              title="Workspace settings"
+              description="Overview of your account, fest schedule, and appearance preferences."
+            />
+            <article className="panel">
+              <h2>Workspace overview</h2>
+              <dl>
+                <div><dt>Role</dt><dd>{roles[user.role].name}</dd></div>
+                <div><dt>Summary</dt><dd>{roles[user.role].description}</dd></div>
+                <div><dt>Demo identity</dt><dd>{user.email}</dd></div>
+                {scope && <div><dt>Assignment</dt><dd>{scope}</dd></div>}
+                {fest && (
+                  <>
+                    <div><dt>Fest opens (IST)</dt><dd>{festTime(fest.starts_at)}</dd></div>
+                    <div><dt>Fest closes (IST)</dt><dd>{festTime(fest.ends_at)}</dd></div>
+                  </>
+                )}
+              </dl>
+              {!fest && !workspaceError && <p role="status">Loading fest information.</p>}
+            </article>
+            <article className="panel">
+              <h2>Appearance</h2>
+              <p className="muted">Choose a color palette or switch light/dark mode (also available in the top bar).</p>
+              <div className="settings-appearance-row">
+                <ThemeToggleButton />
+                <Appearance />
+              </div>
+            </article>
+          </div>
+        );
       case 'people': return <>
         <PageHeader eyebrow="DIRECTORY" title="Demo accounts" description="Read-only directory of synthetic accounts in this fest."/>
         {people ? <div className="panel table-wrap"><table><thead><tr><th>Name</th><th>Role</th></tr></thead><tbody>{people.map(p => <tr key={p.id}><td>{p.displayName}</td><td>{roles[p.role].name}</td></tr>)}</tbody></table>{!people.length && <p>No accounts found.</p>}</div> : !error && <p role="status">Loading accounts.</p>}
@@ -345,6 +455,15 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
         ))}
       </nav>
       <div className="sidebar-footer">
+        <button
+          type="button"
+          aria-current={page === 'settings' ? 'page' : undefined}
+          className={page === 'settings' ? 'sidebar-settings-btn selected' : 'sidebar-settings-btn'}
+          onClick={() => navigate('settings')}
+        >
+          <span className="nav-icon"><SettingsIcon /></span>
+          <span className="nav-label">Settings</span>
+        </button>
         <div className="sidebar-fest-card">
           <span className="sidebar-fest-name">{fest?.name ?? 'Fest workspace'}</span>
           {fest && <StatusBadge tone={festStateTone}>{festStateLabel}</StatusBadge>}
@@ -352,14 +471,112 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
       </div>
     </aside>
     <div className="main-area">
-      <header className="workspace-header">
-        <div className="topbar-brand-mobile"><Brand/></div>
-        <div className="workspace-context">
-          <strong>{activeItem.label}</strong>
-          <small>{fest?.name ?? 'Fest workspace'}</small>
+      <header className="workspace-header-v2">
+        <div className="topbar-title-block">
+          <div className="topbar-brand-mobile"><Brand/></div>
+          <strong className="topbar-page-title">{activeItem.label}</strong>
         </div>
-        <div className="account"><strong>{user.displayName}</strong><small>{roles[user.role].name}</small></div>
-        <div className="account-actions"><ThemeToggleButton/><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
+        <div className="topbar-right">
+          <div className="topbar-search">
+            <span className="topbar-search-icon" aria-hidden="true"><SearchIcon width={16} height={16} /></span>
+            <input
+              id="workspace-search"
+              type="search"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search"
+              aria-label="Search workspace"
+            />
+            <kbd className="topbar-search-kbd" aria-hidden="true">/</kbd>
+          </div>
+          <ThemeToggleButton />
+          <div className="topbar-menu-wrap">
+            <button
+              type="button"
+              className="topbar-bell-btn"
+              aria-label={`Notifications (${alerts.length})`}
+              aria-expanded={bellOpen}
+              onClick={() => { setBellOpen(v => !v); setProfileOpen(false); }}
+            >
+              <BellIcon width={18} height={18} />
+              {alerts.length > 0 && <span className="topbar-bell-badge">{alerts.length}</span>}
+            </button>
+            {bellOpen && (
+              <div className="topbar-popover" role="region" aria-label="Notifications">
+                <div className="popover-head">
+                  <span>Notifications</span>
+                  <span className="muted">{alerts.length} live</span>
+                </div>
+                {alerts.length === 0 ? (
+                  <p className="popover-empty">No live alerts for this workspace right now.</p>
+                ) : (
+                  <div className="popover-list">
+                    {alerts.map(alert => (
+                      <button
+                        key={alert.id}
+                        type="button"
+                        className="alert-row"
+                        data-tone={alert.tone}
+                        onClick={() => navigate(alert.targetPage as Page)}
+                      >
+                        <strong>{alert.title}</strong>
+                        <small>{alert.detail}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="topbar-menu-wrap">
+            <button
+              type="button"
+              className="profile-trigger"
+              aria-expanded={profileOpen}
+              aria-haspopup="menu"
+              onClick={() => { setProfileOpen(v => !v); setBellOpen(false); }}
+            >
+              <span className="profile-avatar" aria-hidden="true">{initialsOf(user.displayName)}</span>
+              <span className="profile-copy">
+                <strong>{user.displayName}</strong>
+                <small>{roles[user.role].name}</small>
+              </span>
+              <ChevronDownIcon width={16} height={16} />
+            </button>
+            {profileOpen && (
+              <div className="topbar-popover" role="menu" aria-label="Account menu">
+                <button type="button" role="menuitem" className="profile-menu-item" onClick={() => navigate('settings')}>
+                  <span className="profile-menu-left"><SettingsIcon width={16} height={16} />Settings &amp; overview</span>
+                </button>
+                <div className="profile-menu-divider" />
+                <div className="switch-role-section">
+                  <div className="switch-role-label">
+                    <span className="profile-menu-left"><SwitchIcon width={14} height={14} />Switch role</span>
+                    <span className="demo-pill">Demo</span>
+                  </div>
+                  {demoDesks.map(desk => (
+                    <button
+                      key={desk.role}
+                      type="button"
+                      role="menuitem"
+                      className="switch-role-btn"
+                      data-active={user.role === desk.role}
+                      disabled={busy || user.role === desk.role}
+                      onClick={() => void switchRole(desk.role)}
+                    >
+                      <span>{desk.label}</span>
+                      <small className="muted">{desk.role === user.role ? 'Current' : 'Switch'}</small>
+                    </button>
+                  ))}
+                </div>
+                <div className="profile-menu-divider" />
+                <button type="button" role="menuitem" className="profile-menu-item" disabled={busy} onClick={() => void signOut()}>
+                  <span className="profile-menu-left"><LogOutIcon width={16} height={16} />Sign out</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </header>
       <main id="main" className="content">
         {fest?.closed_at && <p className="error" role="status">The fest window is closed by the administrator. Wallet top-ups, new coupons, and new passes are paused.</p>}
@@ -382,6 +599,15 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
           <span className="bottom-tab-label">{item.shortLabel ?? item.label}</span>
         </button>
       ))}
+      <button
+        type="button"
+        aria-current={page === 'settings' ? 'page' : undefined}
+        className={page === 'settings' ? 'selected' : ''}
+        onClick={() => navigate('settings')}
+      >
+        <span className="nav-icon"><SettingsIcon /></span>
+        <span className="bottom-tab-label">Settings</span>
+      </button>
     </nav>
   </div>;
 }
@@ -401,10 +627,21 @@ function App() {
     catch (err) { if (err instanceof RequestError && err.status === 401) { setUser(null); } else { setError(message(err)); throw err; } }
     finally { setLoading(false); }
   }
+  async function switchRole(targetRole: Role) {
+    try {
+      await api('/auth/login', { email: targetRole + '@example.test', password: 'PearlDemo!2026' });
+      await refresh();
+    } catch {
+      await api('/auth/logout', {});
+      setUser(null);
+      setInitialRegister(false);
+      setAuthView('signin');
+    }
+  }
   useEffect(() => { void refresh().catch(() => undefined); }, []);
   if (loading) return <main className="center"><Brand/><p role="status">Connecting to workspace.</p></main>;
   if (error && !user) return <main className="center"><Brand/><h1>Unable to connect</h1><p role="alert">{error}</p><button className="primary" onClick={() => void refresh().catch(() => undefined)}>Retry</button></main>;
-  if (user) return <Workspace user={user} onSignOut={async () => { await api('/auth/logout', {}); setUser(null); setAuthView('landing'); }}/>;
+  if (user) return <Workspace user={user} onSignOut={async () => { await api('/auth/logout', {}); setUser(null); setAuthView('landing'); }} onSwitchRole={switchRole}/>;
   if (authView === 'landing') {
     return <Landing onOpenSignIn={(mode = 'signin', acct = 'student') => {
       setInitialRegister(mode === 'register');

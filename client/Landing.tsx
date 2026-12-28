@@ -36,46 +36,46 @@ type CouponTier = {
 
 const couponTiers: CouponTier[] = [
   {
-    id: 'student-free',
-    goodFor: 'Campus students',
-    name: 'Student Pass',
-    priceLabel: '₹0',
-    blurb: 'Free registration for fest events & competitions, plus mock wallet access.',
+    id: 'day-pass',
+    goodFor: 'Outsiders · Any one day',
+    name: 'Day Pass',
+    priceLabel: '₹400',
+    blurb: 'Pick a day and come and go as you like.',
     perks: [
-      'Free entry to Battle of Bands & CodeSprint',
-      'Discounted proshow & comedy night passes',
-      'Mock wallet & single-use stall QR coupons',
+      'Entry to every venue for one day',
+      'One re-entry at the gate per day',
+      'Use it on any of the four days',
     ],
-    cta: 'Get Student Pass',
-    accountHint: 'student',
-  },
-  {
-    id: 'proshow-bundle',
-    goodFor: 'Direct QR entry',
-    name: 'Proshow Night',
-    priceLabel: '₹299 / ₹599',
-    blurb: 'Star Night Proshow at Festival Arena Ground with encrypted POS1 QR pass.',
-    perks: [
-      'Student fee ₹299 · Outsider fee ₹599 (mock)',
-      'Instant QR pass after wallet confirmation',
-      'Dedicated Proshow gate scanner verification',
-    ],
-    bestValue: true,
-    cta: 'Buy Proshow Pass',
+    cta: 'Buy Day Pass',
     accountHint: 'outsider',
   },
   {
-    id: 'comedy-pass',
-    goodFor: 'Open Air Stage',
-    name: 'Comedy Night',
-    priceLabel: '₹149 / ₹299',
-    blurb: 'Stand-Up Comedy Night with waitlist protection and single-use entry QR.',
+    id: 'two-day-pass',
+    goodFor: 'Outsiders · Any two days',
+    name: 'Two-Day Pass',
+    priceLabel: '₹750',
+    blurb: 'Two days, your pick.',
     perks: [
-      'Student fee ₹149 · Outsider fee ₹299 (mock)',
-      'Category-locked Comedy gate verification',
-      'Zero double-admit guarantee via PostgreSQL',
+      'Entry to every venue for two days',
+      'Save ₹50 against two Day Passes',
+      'One re-entry at the gate per day',
     ],
-    cta: 'Buy Comedy Pass',
+    cta: 'Buy Two-Day Pass',
+    accountHint: 'outsider',
+  },
+  {
+    id: 'all-access-pass',
+    goodFor: 'Outsiders · All four days',
+    name: 'All-Access Pass',
+    priceLabel: '₹1,200',
+    blurb: 'The whole fest, wristband and all.',
+    perks: [
+      'Entry to all four days, every venue',
+      'Priority lane at Gate 1',
+      'Reserved block at Rangmanch shows, subject to seats',
+    ],
+    bestValue: true,
+    cta: 'Buy All-Access Pass',
     accountHint: 'outsider',
   },
 ];
@@ -139,26 +139,29 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
           </div>
 
           {nextUp ? (
-            <TicketStub className="next-up-ticket" railLabel="Admit one · ATLAS '27">
-              <div className="next-up-head">
-                <span className="next-up-label"><i className="next-up-dot" aria-hidden="true" />Next up</span>
-                <span className="event-category-pill">{categoryLabel[nextUp.category]}</span>
-              </div>
-              <div>
-                <h2 className="next-up-title">{nextUp.title}</h2>
-                <p className="muted">{nextUp.venueName}</p>
-              </div>
-              <dl className="next-up-meta">
-                <div><dt>Starts (IST)</dt><dd className="text-money">{showInstant(nextUp.startsAt)}</dd></div>
-                <div><dt>Seats</dt><dd className="text-money">{nextUp.remainingSeats === 0 ? 'House full' : `${nextUp.remainingSeats} left`}</dd></div>
-                <div><dt>Student</dt><dd className="text-money">{nextUp.studentFeePaise === 0 ? 'FREE' : rupees(nextUp.studentFeePaise)}</dd></div>
-                <div><dt>Outsider</dt><dd className="text-money">{rupees(nextUp.outsiderFeePaise)}</dd></div>
-              </dl>
-              <button type="button" className="primary" onClick={() => onOpenSignIn('signin')}>
-                <span>Sign in to register</span>
-                <ArrowRightIcon width={18} height={18} />
-              </button>
-            </TicketStub>
+            <div className="next-up-stage">
+              <PatangMascot size={104} className="mascot-float next-up-mascot" />
+              <TicketStub className="next-up-ticket" railLabel="Admit one · ATLAS '27">
+                <div className="next-up-head">
+                  <span className="next-up-label"><i className="next-up-dot" aria-hidden="true" />Next up</span>
+                  <span className="event-category-pill">{categoryLabel[nextUp.category]}</span>
+                </div>
+                <div>
+                  <h2 className="next-up-title">{nextUp.title}</h2>
+                  <p className="muted">{nextUp.venueName}</p>
+                </div>
+                <dl className="next-up-meta">
+                  <div><dt>Starts (IST)</dt><dd className="text-money">{showInstant(nextUp.startsAt)}</dd></div>
+                  <div><dt>Seats</dt><dd className="text-money">{nextUp.remainingSeats === 0 ? 'House full' : `${nextUp.remainingSeats} left`}</dd></div>
+                  <div><dt>Entry</dt><dd>Free for students</dd></div>
+                  <div><dt>Outsider fee</dt><dd className="text-money">{nextUp.outsiderFeePaise === 0 ? 'FREE' : rupees(nextUp.outsiderFeePaise)}</dd></div>
+                </dl>
+                <button type="button" className="primary" onClick={() => onOpenSignIn('signin')}>
+                  <span>Sign in to register</span>
+                  <ArrowRightIcon width={18} height={18} />
+                </button>
+              </TicketStub>
+            </div>
           ) : (
             <div className="comic-panel-lg landing-mascot-card">
               <PatangMascot size={116} className="mascot-float" />
@@ -170,9 +173,9 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
 
         <section id="coupons" className="landing-section">
           <div className="landing-section-head">
-            <p className="eyebrow">PASSES &amp; COUPONS</p>
+            <p className="eyebrow">OUTSIDER PASSES</p>
             <h2>Pick your pass before the gates open.</h2>
-            <p className="muted">Mock demo pricing only — zero real payments. Sign in or create a free Student or Outsider account to issue QR passes.</p>
+            <p className="muted">Entry and event registration are always free for students — no pass needed, direct access to entry QR codes. Prices below are for outsiders only.</p>
           </div>
           <div className="coupon-tier-grid">
             {couponTiers.map(tier => (
@@ -182,7 +185,7 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
                     <p className="coupon-tier-eyebrow">{tier.goodFor}</p>
                     <h3>{tier.name}</h3>
                   </div>
-                  {tier.bestValue && <span className="demo-pill">Best value</span>}
+                  {tier.bestValue && <span className="coupon-best-value">Best value</span>}
                 </div>
                 <p className="coupon-tier-price text-money">{tier.priceLabel}</p>
                 <p className="muted coupon-tier-blurb">{tier.blurb}</p>
@@ -193,7 +196,8 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
                 </ul>
                 <button
                   type="button"
-                  className={tier.bestValue ? 'primary coupon-tier-btn' : 'secondary coupon-tier-btn'}
+                  className={tier.bestValue ? 'primary coupon-tier-btn coupon-tier-btn-primary' : 'secondary coupon-tier-btn coupon-tier-btn-outline'}
+                  aria-label={`${tier.cta} for ${tier.priceLabel}`}
                   onClick={() => onOpenSignIn('register', tier.accountHint)}
                 >
                   {tier.cta}
@@ -201,6 +205,9 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
               </TicketStub>
             ))}
           </div>
+          <p className="muted coupon-tier-footnote">
+            Passes above are for outsider accounts only (mock demo pricing, no real payments). Students enter free with direct QR access and their college ID.
+          </p>
         </section>
 
         {events.length > 0 && (
@@ -212,7 +219,7 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
             <div className="panel table-wrap">
               <table className="numeric-table">
                 <thead>
-                  <tr><th>Event</th><th>Type</th><th>Venue</th><th>Starts (IST)</th><th>Student</th><th>Outsider</th></tr>
+                  <tr><th>Event</th><th>Type</th><th>Venue</th><th>Starts (IST)</th><th>Outsider fee</th></tr>
                 </thead>
                 <tbody>
                   {events.map(ev => (
@@ -221,8 +228,7 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
                       <td>{categoryLabel[ev.category]}</td>
                       <td>{ev.venueName}</td>
                       <td>{showInstant(ev.startsAt)}</td>
-                      <td>{ev.studentFeePaise === 0 ? 'FREE' : rupees(ev.studentFeePaise)}</td>
-                      <td>{rupees(ev.outsiderFeePaise)}</td>
+                      <td>{ev.outsiderFeePaise === 0 ? 'FREE' : rupees(ev.outsiderFeePaise)}</td>
                     </tr>
                   ))}
                 </tbody>

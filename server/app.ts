@@ -14,6 +14,7 @@ import { bookingRoutes } from './bookings.ts';
 import { walletRoutes } from './wallet.ts';
 import { attendanceRoutes } from './attendance.ts';
 import { eventRoutes } from './events.ts';
+import { notificationRoutes } from './notifications.ts';
 
 const accountColumns = `u.id, u.display_name AS "displayName", u.email, m.fest_id AS "festId",
   m.role, m.club_id AS "clubId", m.vendor_id AS "vendorId"`;
@@ -194,6 +195,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api',walletRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',attendanceRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',eventRoutes(pool,authenticate,allow,config.couponKey));
+  app.use('/api',notificationRoutes(pool,authenticate));
   app.use('/api', (_req,res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
   app.use((error: unknown,_req: Request,res: Response,_next: NextFunction) => {
     if (error instanceof ApiError) { res.status(error.status).json({ error: { code: error.code, message: error.message } }); return; }
