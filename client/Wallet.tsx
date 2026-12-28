@@ -1,4 +1,4 @@
-import { StatusBadge } from './ui';
+import { EmptyState, PageHeader, StatusBadge, TicketStub } from './ui';
 import { useEffect,useRef,useState,type FormEvent } from 'react';
 import { api,message,RequestError } from './api';
 import { toDataURL } from 'qrcode';
@@ -96,29 +96,37 @@ export function Wallet({userId,festId}:{userId:string;festId:string}){
     }finally{inFlight.current=false;setBusy(false);}
   }
   const topupPaise=toPaise(topup),issuePaise=toPaise(value);
+  const activeCoupons=data?.coupons.filter(c=>c.status==='active')??[];
+  const pastCoupons=data?.coupons.filter(c=>c.status!=='active')??[];
   return <>
-    <div className="booking-heading"><div><h1>Wallet & coupons</h1><p className="lead">Mock funds · valid at demo fest merchants</p></div><button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button></div>
+    <PageHeader eyebrow="MOCK WALLET" title="Wallet & coupons" description="Mock funds · valid at demo fest merchants" actions={<button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
     {error&&<p role="alert" className="error">{error}</p>}
     {notice&&<p role="status" className="booking-notice">{notice}</p>}
     {recovery.blocked&&<p role="alert" className="error">Saved wallet recovery is unavailable. New wallet operations are disabled. Check history and use an isolated browser session only after reconciling any previous operation.</p>}
-    {pending&&<section className="panel wallet-section"><h2>Pending wallet operation</h2><p>{pending.kind==='topup'?'Mock top-up':'Coupon issuance'} · {rupees(pending.amountPaise)}{pending.vendorId&&data?.vendors.find(v=>v.id===pending.vendorId)?' · '+data.vendors.find(v=>v.id===pending.vendorId)?.name:''}</p><p role="status">{busy?'Waiting for the server.':'Outcome not confirmed. Retry the saved operation before starting another.'}</p><button className="primary" disabled={busy||loading} onClick={()=>void submit(pending)}>Retry saved operation</button></section>}
+    {pending&&<section className="panel wallet-section pending-banner"><h2>Pending wallet operation</h2><p>{pending.kind==='topup'?'Mock top-up':'Coupon issuance'} · {rupees(pending.amountPaise)}{pending.vendorId&&data?.vendors.find(v=>v.id===pending.vendorId)?' · '+data.vendors.find(v=>v.id===pending.vendorId)?.name:''}</p><p role="status">{busy?'Waiting for the server.':'Outcome not confirmed. Retry the saved operation before starting another.'}</p><button className="primary" disabled={busy||loading} onClick={()=>void submit(pending)}>Retry saved operation</button></section>}
     {!data?<p role="status">{loading?'Loading wallet…':'Wallet unavailable. Refresh to retry.'}</p>:
       <div className="wallet-grid">
         <div className="wallet-stack">
-          <section className="panel wallet-balance"><span>Available balance</span><strong>{rupees(data.balancePaise)}</strong><small>Demo money only</small></section>
+          <section className="panel wallet-balance"><span>Available balance</span><strong className="text-money">{rupees(data.balancePaise)}</strong><small>Demo money only · {activeCoupons.length} active coupon{activeCoupons.length===1?'':'s'}</small></section>
           <section className="panel wallet-section"><h2>Active coupons</h2>
-            {!data.coupons.some(c=>c.status==='active')&&<p className="muted">No active coupons.</p>}
-            {data.coupons.filter(c=>c.status==='active').map(c=><article className="coupon-row" key={c.id}><div><strong>{rupees(c.amount_paise)}</strong><p>{c.vendor_name}</p><small>Valid until {showInstant(c.expires_at)} IST</small></div><button className="secondary" onClick={()=>void showCode(c)}>View QR</button></article>)}
+            {!activeCoupons.length?<EmptyState mascot="kulhad" title="No active coupons" description="Issue a single-use coupon for any fest stall to generate its QR code."/>:
+              <div className="ticket-stack">{activeCoupons.map(c=><TicketStub key={c.id} className="coupon-ticket" rail={<button className="secondary coupon-rail-btn" onClick={()=>void showCode(c)}>View QR</button>}>
+                <div className="coupon-ticket-head"><strong className="text-money coupon-ticket-amount">{rupees(c.amount_paise)}</strong><StatusBadge tone="approved">Active</StatusBadge></div>
+                <p className="coupon-ticket-merchant">{c.vendor_name}</p>
+                <small className="muted">Valid until {showInstant(c.expires_at)} IST</small>
+              </TicketStub>)}</div>}
           </section>
-          <section className="panel wallet-section"><h2>Wallet activity</h2>{!data.entries.length&&<p className="muted">No activity yet.</p>}
-            {data.entries.map(e=><article className="coupon-row" key={e.id}><div><strong>{e.kind==='topup'?'Mock top-up':'Coupon issued'}</strong><small>{showInstant(e.created_at)} IST</small></div><div className="wallet-amount"><strong>{e.kind==='topup'?'+':'−'}{rupees(e.amount_paise)}</strong><small>Balance {rupees(e.balance_after_paise)}</small></div></article>)}
+          <section className="panel wallet-section"><h2>Wallet activity</h2>{!data.entries.length?<EmptyState mascot="patang" title="No activity yet" description="Top-ups and issued coupons will appear here in chronological order."/>:
+            data.entries.map(e=><article className="coupon-row" key={e.id}><div><strong>{e.kind==='topup'?'Mock top-up':'Coupon issued'}</strong><small>{showInstant(e.created_at)} IST</small></div><div className="wallet-amount"><strong className={e.kind==='topup'?'amount-credit text-money':'amount-debit text-money'}>{e.kind==='topup'?'+':'−'}{rupees(e.amount_paise)}</strong><small>Balance {rupees(e.balance_after_paise)}</small></div></article>)}
           </section>
         </div>
         <div className="wallet-stack">
-          <form className="panel wallet-section" onSubmit={e=>mutate(e,'topup')}><h2>Mock top-up</h2><label>Top-up amount (₹)<input inputMode="decimal" value={topup} onChange={e=>setTopup(e.target.value)} required/></label><button className="primary" disabled={busy||loading||Boolean(pending)||recovery.blocked||topupPaise===null}>Add mock funds</button></form>
+          <form className="panel wallet-section" onSubmit={e=>mutate(e,'topup')}><h2>Mock top-up</h2>
+            <div className="preset-row" role="group" aria-label="Quick top-up amounts">{['100','250','500','1000'].map(amt=><button key={amt} type="button" className="secondary preset-chip" aria-pressed={topup===amt} disabled={busy||loading||Boolean(pending)||recovery.blocked} onClick={()=>setTopup(amt)}>₹{amt}</button>)}</div>
+            <label>Top-up amount (₹)<input inputMode="decimal" value={topup} onChange={e=>setTopup(e.target.value)} required/></label><button className="primary" disabled={busy||loading||Boolean(pending)||recovery.blocked||topupPaise===null}>Add mock funds</button></form>
           <form className="panel wallet-section" onSubmit={e=>void mutate(e,'issue')}><h2>Issue a coupon</h2><label htmlFor="coupon-merchant">Merchant</label><select id="coupon-merchant" value={merchant} onChange={e=>setMerchant(e.target.value)}>{data.vendors.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select><label>Coupon amount (₹)<input inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} required/></label>
             <button className="primary" disabled={busy||loading||Boolean(pending)||recovery.blocked||!merchant||issuePaise===null||issuePaise>data.balancePaise}>Issue coupon</button><p className="fine">One use at the selected merchant. Value expires at fest end. Automatic refunds are unavailable in this demo.</p></form>
-          <section className="panel wallet-section"><h2>Past coupons</h2>{!data.coupons.some(c=>c.status!=='active')&&<p className="muted">No redeemed or expired coupons.</p>}{data.coupons.filter(c=>c.status!=='active').map(c=><article key={c.id} className="coupon-row"><div><strong>{rupees(c.amount_paise)} · {c.vendor_name}</strong><small>{showInstant(c.created_at)} IST</small></div><StatusBadge tone={c.status==='redeemed'?'approved':'rejected'}>{c.status==='redeemed'?'Redeemed':'Expired'}</StatusBadge></article>)}</section>
+          <section className="panel wallet-section"><h2>Past coupons</h2>{!pastCoupons.length&&<p className="muted">No redeemed or expired coupons.</p>}{pastCoupons.map(c=><article key={c.id} className="coupon-row"><div><strong className="text-money">{rupees(c.amount_paise)} · {c.vendor_name}</strong><small>{showInstant(c.created_at)} IST</small></div><StatusBadge tone={c.status==='redeemed'?'used':'expired'}>{c.status==='redeemed'?'Redeemed':'Expired'}</StatusBadge></article>)}</section>
         </div>
       </div>}
     <dialog ref={dialog} className="coupon-dialog" aria-label="Coupon QR" onClose={clearCode}>
@@ -160,7 +168,7 @@ export function VendorCoupons(){
     }finally{inFlight.current=false;setBusy(false);}
   }
   return <>
-    <h1>Verify coupon</h1><p className="lead">Verify the merchant and value before confirming redemption.</p>
+    <PageHeader eyebrow="VENDOR SCANNER" title="Verify coupon" description="Verify the merchant and value before confirming redemption."/>
     <div className="wallet-grid">
       <section className="panel wallet-section"><QRScanner disabled={busy||Boolean(verified)} onCode={value=>void verify(value)}/>
         <form className="wallet-section" onSubmit={e=>{e.preventDefault();void verify(code);}}>
@@ -171,10 +179,10 @@ export function VendorCoupons(){
       </section>
       <section className="panel wallet-section">
         <h2>{receipt?'Redemption complete':verified?'Review coupon':'Verification result'}</h2>
-        {receipt?<><strong className="coupon-value">{rupees(receipt.amountPaise)}</strong><p role="status" className="booking-notice">Coupon redeemed once. {showInstant(receipt.redeemedAt)} IST.</p><button className="primary" onClick={()=>edit('')}>Scan another</button></>:verified?<><strong className="coupon-value">{rupees(verified.amountPaise)}</strong><p>{verified.merchant}</p><p>Valid until {showInstant(verified.expiresAt)} IST</p>
+        {receipt?<><strong className="coupon-value text-money">{rupees(receipt.amountPaise)}</strong><p role="status" className="booking-notice">Coupon redeemed once. {showInstant(receipt.redeemedAt)} IST.</p><button className="primary" onClick={()=>edit('')}>Scan another</button></>:verified?<><strong className="coupon-value text-money">{rupees(verified.amountPaise)}</strong><p>{verified.merchant}</p><p>Valid until {showInstant(verified.expiresAt)} IST</p>
           {uncertain&&<p role="status">Redemption outcome unknown. Retry confirmation with the same operation; check history before handing over goods.</p>}
           <button className="primary" disabled={busy} onClick={()=>void redeem()}>{uncertain?'Retry redemption':'Confirm redemption'}</button>
-          <button className="secondary" disabled={busy} onClick={()=>edit('')}>{uncertain?'Clear and check history':'Cancel'}</button></>:<p className="muted">Enter or scan a coupon to check its status. A blocked code cannot be confirmed.</p>}
+          <button className="secondary" disabled={busy} onClick={()=>edit('')}>{uncertain?'Clear and check history':'Cancel'}</button></>:<EmptyState mascot="patang" title="Ready to scan" description="Enter or scan a coupon to check its status. A blocked code cannot be confirmed."/>}
       </section>
     </div>
   </>;
@@ -184,8 +192,8 @@ export function VendorHistory(){
   const [error,setError]=useState(''),[loading,setLoading]=useState(true);
   async function refresh(){setLoading(true);setError('');try{setData(await api('/vendor/redemptions'));}catch(e){setData(null);setError(message(e));}finally{setLoading(false);}}
   useEffect(()=>{void refresh();},[]);
-  return <><div className="booking-heading"><h1>Redemption history</h1><button className="secondary" disabled={loading} onClick={()=>void refresh()}>Refresh</button></div>
-    {error&&<p className="error" role="alert">{error}</p>}{data?<><section className="panel wallet-balance"><span>Redeemed at your stall</span><strong>{rupees(data.totalPaise)}</strong><small>{data.count} successful redemptions · mock value</small></section><section className="panel wallet-section"><h2>Recent redemptions</h2>{data.items.length?data.items.map(r=><article key={r.coupon_id} className="coupon-row"><strong>{rupees(r.amount_paise)}</strong><span>{showInstant(r.redeemed_at)} IST</span></article>):<p>No redemptions yet.</p>}</section></>:<p role="status">{loading?'Loading history…':'History unavailable.'}</p>}
+  return <><PageHeader eyebrow="STALL SALES" title="Redemption history" actions={<button className="secondary" disabled={loading} onClick={()=>void refresh()}>Refresh</button>}/>
+    {error&&<p className="error" role="alert">{error}</p>}{data?<><section className="panel wallet-balance"><span>Redeemed at your stall</span><strong className="text-money">{rupees(data.totalPaise)}</strong><small>{data.count} successful redemptions · mock value</small></section><section className="panel wallet-section"><h2>Recent redemptions</h2>{data.items.length?data.items.map(r=><article key={r.coupon_id} className="coupon-row"><strong className="text-money">{rupees(r.amount_paise)}</strong><span>{showInstant(r.redeemed_at)} IST</span></article>):<EmptyState mascot="kulhad" title="No redemptions yet" description="Confirmed coupon redemptions at your stall will appear here."/>}</section></>:<p role="status">{loading?'Loading history…':'History unavailable.'}</p>}
   </>;
 }
 

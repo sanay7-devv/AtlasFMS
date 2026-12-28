@@ -8,12 +8,12 @@
 .booking-panel h2, .booking-panel p { margin: 0; }
 .booking-panel select, .booking-panel textarea { min-height: 44px; }
 .booking-days { display: flex; gap: 8px; flex-wrap: wrap; }
-.booking-days button[aria-pressed=true], .booking-row[data-selected=true] { background: var(--accent-soft); border-color: var(--accent); }
-.venue-facts { display: grid; gap: 4px; font-size: var(--font-small); color: var(--muted); }
+.booking-days button[aria-pressed=true], .booking-row[data-selected=true] { background: var(--accent-soft); border-color: var(--accent); box-shadow: var(--control-lift); }
+.venue-facts { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--canvas); font-size: var(--font-small); color: var(--muted); }
 .venue-facts strong { color: var(--ink); }
 .booking-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .booking-slot { display: grid; justify-content: stretch; gap: 4px; min-width: 0; text-align: left; padding: 10px; line-height: 1.4; overflow-wrap: anywhere; }
-.booking-slot[aria-pressed=true] { background: var(--accent); color: white; border: var(--primary-frame); }
+.booking-slot[aria-pressed=true] { background: var(--accent); color: white; border: var(--primary-frame); box-shadow: var(--control-lift); }
 .booking-slot[aria-pressed=true]:hover:not(:disabled) { background: var(--accent-hover); color: white; border-color: var(--accent-hover); }
 .booking-slot:disabled { background: var(--disabled-bg); color: var(--disabled-ink); border-color: var(--disabled-border); opacity: 1; cursor: not-allowed; }
 .booking-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

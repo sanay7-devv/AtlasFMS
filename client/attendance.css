@@ -2,16 +2,15 @@
 .guest-invitation > * + * { margin-top: var(--space-5); }
 .guest-invitation .booking-heading { align-items: center; }
 .entry-qr { justify-self: center; }
+.entry-ticket { max-width: 520px; }
+.entry-ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.entry-ticket-head h2 { margin: 0; }
 .guest-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding: 12px 0; flex-wrap: wrap; overflow-wrap: anywhere; }
 .guest-row > div { display: grid; gap: 5px; min-width: 0; }
 .guest-row .booking-status { justify-self: start; }
 .wallet-section textarea { min-height: 76px; }
 .metric-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.metric { display: grid; gap: 5px; align-content: start; padding: 16px; }
-.metric > span { font-size: 14px; font-weight: 600; color: var(--muted); }
-.metric strong { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.metric small { color: var(--muted); }
 .controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.control-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--canvas); align-content: space-between; }
+.control-card { display: grid; gap: 10px; padding: 14px; border: var(--control-frame); border-radius: var(--radius-sm); background: var(--canvas); align-content: space-between; }
 .control-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 950px) { .metric-grid, .controls-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; } }

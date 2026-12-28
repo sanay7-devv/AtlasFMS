@@ -1,4 +1,4 @@
-import { StatusBadge } from './ui';
+import { EmptyState, PageHeader, StatusBadge } from './ui';
 import { useEffect,useState,useRef,type FormEvent } from 'react';
 import { api,message,type Fest } from './api';
 import { daysOfFest,istDay,istInstant,overlaps,showDay,showInstant } from './booking-time';
@@ -12,7 +12,7 @@ const label=(v:string)=>v.charAt(0).toUpperCase()+v.slice(1);
 const slotLabel=(start:string,end:string)=>showInstant(start)+' – '+showInstant(end)+' IST';
 
 function BookingRows({rows,selected,onSelect}:{rows:Booking[];selected?:string;onSelect?:(id:string)=>void}){
-  if(!rows.length)return <p className="muted">No requests here yet.</p>;
+  if(!rows.length)return <EmptyState mascot="kulhad" title="No requests here yet" description="Requests matching this filter will appear here once submitted."/>;
   return <div className="booking-list">{rows.map(b=><article key={b.id} className="booking-row" data-selected={selected===b.id}>
     <div><strong>{b.purpose}</strong><p className="muted">{b.club_name} · {b.venue_name}</p><p>{slotLabel(b.starts_at,b.ends_at)}</p>
       {b.status==='rejected'&&<p>Reason: {b.rejection_reason}</p>}
@@ -68,7 +68,7 @@ export function BookingCalendar({fest,admin=false}:{fest:Fest;admin?:boolean}){
     finally{setBusy(false);}
   }
   const ranges=[['09:00','10:30'],['10:30','12:00'],['12:00','13:30'],['13:30','15:00'],['15:00','16:30'],['16:30','18:00'],['18:00','19:30'],['19:30','21:00']];
-  return <><div className="booking-heading"><div><h1>Venue calendar</h1><p className="lead">Select a venue and time in IST.</p></div><button className="secondary" disabled={loading} onClick={()=>{setError('');void refresh();}}>Refresh</button></div>
+  return <><PageHeader eyebrow="VENUE SCHEDULING" title="Venue calendar" description="Select a venue and time in IST." actions={<button className="secondary" disabled={loading} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
     {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="booking-notice" role="status">{notice}</p>}
     {!data?<p role="status">{loading?'Loading venues…':'Availability unavailable. Refresh to retry.'}</p>:!venue?<p>No venues configured.</p>:<div className="booking-grid">
       <section className="panel booking-panel">
@@ -116,7 +116,7 @@ export function BookingRequests({admin=false}:{admin?:boolean}){
     catch(e){setError(message(e));}
     finally{await refresh();setBusy(false);}
   }
-  return <><div className="booking-heading"><div><h1>{admin?'Venue approvals':'My requests'}</h1><p className="lead">{admin?'Review requests, capacity and conflicts.':'Track your club’s pending and decided bookings.'}</p></div><button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button></div>
+  return <><PageHeader eyebrow={admin?'APPROVAL QUEUE':'CLUB REQUESTS'} title={admin?'Venue approvals':'My requests'} description={admin?'Review requests, capacity and conflicts.':'Track your club’s pending and decided bookings.'} actions={<button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
     {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="booking-notice" role="status">{notice}</p>}
     {rows?<div className={admin?'booking-grid':'booking-single'}>
       <section className="panel booking-panel">
