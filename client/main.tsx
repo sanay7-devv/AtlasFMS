@@ -1,10 +1,27 @@
-import React, { useEffect, useState, type FormEvent } from 'react';
+import React, { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { api, message, RequestError, type Fest } from './api';
 import { Appearance, ThemeToggleButton } from './AppearanceSettings';
 import { Brand } from './Brand';
 import { PatangMascot } from './Mascot';
+import { PageHeader, StatusBadge } from './ui';
+import {
+  CalendarIcon,
+  ChartIcon,
+  GuestIcon,
+  HistoryIcon,
+  HomeIcon,
+  InboxIcon,
+  ReceiptIcon,
+  ScanIcon,
+  ShieldCheckIcon,
+  StoreIcon,
+  TicketIcon,
+  UserIcon,
+  UsersIcon,
+  WalletIcon,
+} from './icons';
 import { applyMode, applyTheme, readMode, readTheme } from './appearance';
 import { BookingCalendar, BookingRequests } from './Bookings';
 import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
@@ -14,22 +31,47 @@ type Role = 'attendee' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = { id: string; displayName: string; email: string; role: Role; festId: string; clubId: string | null; vendorId: string | null };
 type Person = { id: string; displayName: string; role: Role };
 type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'attendance' | 'dashboard';
-type NavigationItem = { page: Page; label: string };
-const roles: Record<Role, { name: string; description: string }> = {
-  attendee: { name: 'Attendee', description: 'Your fest experience starts here.' },
-  organiser: { name: 'Club organiser', description: "Coordinate your club's events and spaces." },
-  vendor: { name: 'Vendor', description: 'Manage the stall assigned to your account.' },
-  gate: { name: 'Gate staff', description: 'Manage authorised entry to the fest.' },
-  admin: { name: 'Fest administrator', description: "Manage the fest's operational workflows." },
+type NavigationItem = { page: Page; label: string; shortLabel?: string; icon: () => ReactNode };
+
+const roles: Record<Role, { name: string; description: string; icon: () => ReactNode }> = {
+  attendee: { name: 'Attendee', description: 'Your fest experience starts here.', icon: () => <UserIcon /> },
+  organiser: { name: 'Club organiser', description: "Coordinate your club's events and spaces.", icon: () => <CalendarIcon /> },
+  vendor: { name: 'Vendor', description: 'Manage the stall assigned to your account.', icon: () => <StoreIcon /> },
+  gate: { name: 'Gate staff', description: 'Manage authorised entry to the fest.', icon: () => <ShieldCheckIcon /> },
+  admin: { name: 'Fest administrator', description: "Manage the fest's operational workflows.", icon: () => <ChartIcon /> },
 };
-const overview: NavigationItem = { page: 'home', label: 'Overview' };
+
+const overview: NavigationItem = { page: 'home', label: 'Overview', shortLabel: 'Home', icon: () => <HomeIcon /> };
 // This describes the visible navigation only. The server still authorizes every action.
 const roleNavigation: Record<Role, NavigationItem[]> = {
-  attendee: [overview, { page: 'wallet', label: 'Wallet' }, { page: 'pass', label: 'My entry pass' }],
-  organiser: [overview, { page: 'venues', label: 'Venue calendar' }, { page: 'requests', label: 'My requests' }],
-  vendor: [overview, { page: 'scan', label: 'Verify coupon' }, { page: 'sales', label: 'Redemption history' }],
-  gate: [overview, { page: 'gate', label: 'Verify entry pass' }, { page: 'attendance', label: 'Attendance history' }],
-  admin: [overview, { page: 'venues', label: 'Venue calendar' }, { page: 'requests', label: 'Approvals' }, { page: 'guests', label: 'Guests & logistics' }, { page: 'dashboard', label: 'Fest overview' }, { page: 'people', label: 'Demo accounts' }],
+  attendee: [
+    overview,
+    { page: 'wallet', label: 'Wallet', shortLabel: 'Wallet', icon: () => <WalletIcon /> },
+    { page: 'pass', label: 'My entry pass', shortLabel: 'Pass', icon: () => <TicketIcon /> },
+  ],
+  organiser: [
+    overview,
+    { page: 'venues', label: 'Venue calendar', shortLabel: 'Venues', icon: () => <CalendarIcon /> },
+    { page: 'requests', label: 'My requests', shortLabel: 'Requests', icon: () => <InboxIcon /> },
+  ],
+  vendor: [
+    overview,
+    { page: 'scan', label: 'Verify coupon', shortLabel: 'Scan', icon: () => <ScanIcon /> },
+    { page: 'sales', label: 'Redemption history', shortLabel: 'Sales', icon: () => <ReceiptIcon /> },
+  ],
+  gate: [
+    overview,
+    { page: 'gate', label: 'Verify entry pass', shortLabel: 'Scan', icon: () => <ScanIcon /> },
+    { page: 'attendance', label: 'Attendance history', shortLabel: 'History', icon: () => <HistoryIcon /> },
+  ],
+  admin: [
+    overview,
+    { page: 'venues', label: 'Venue calendar', shortLabel: 'Venues', icon: () => <CalendarIcon /> },
+    { page: 'requests', label: 'Approvals', shortLabel: 'Approvals', icon: () => <InboxIcon /> },
+    { page: 'guests', label: 'Guests & logistics', shortLabel: 'Guests', icon: () => <GuestIcon /> },
+    { page: 'dashboard', label: 'Fest overview', shortLabel: 'Metrics', icon: () => <ChartIcon /> },
+    { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
+  ],
 };
 const defaultPage: Record<Role, Page> = { attendee: 'wallet', organiser: 'venues', vendor: 'scan', gate: 'gate', admin: 'requests' };
 const festTime = (value: string) => new Intl.DateTimeFormat('en-IN', {
@@ -48,15 +90,23 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      await api(register ? '/auth/register' : '/auth/login', register ? {email, password, displayName: name} : {email, password});
+      await api(register ? '/auth/register' : '/auth/login', register ? { email, password, displayName: name } : { email, password });
       await onSignedIn();
     } catch (err) { setError(message(err)); }
     finally { setBusy(false); }
   }
   return <main className="sign-in">
     <section className="intro">
-      <Brand showFullForm/>
-      <div className="intro-message"><PatangMascot className="intro-mascot" size={144}/><p className="eyebrow">CAMPUS FEST OPERATIONS</p><h1>Make the fest<br/>work together.</h1><p>One workspace for the people who attend, organise and run the fest.</p></div>
+      <div className="intro-top">
+        <Brand showFullForm/>
+        <div className="account-actions"><ThemeToggleButton/><Appearance/></div>
+      </div>
+      <div className="intro-message">
+        <PatangMascot className="intro-mascot" size={144}/>
+        <p className="eyebrow">CAMPUS FEST OPERATIONS</p>
+        <h1>Make the fest<br/>work together.</h1>
+        <p>One workspace for the people who attend, organise and run the fest.</p>
+      </div>
     </section>
     <section className="form-area"><div className="form-card">
       <h2>{register ? 'Create an attendee account' : 'Sign in'}</h2>
@@ -70,7 +120,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       </form>
       {!register && google && <a className="secondary" href="/api/auth/google/start">Continue with approved Google account</a>}
       {!register && <details><summary>Demo account credentials</summary><p>Choose an account to fill in the synthetic credentials.</p><div className="demo-users">
-        {(Object.keys(roles) as Role[]).map(role => <button key={role} type="button" onClick={() => { setEmail(role+'@example.test'); setPassword('PearlDemo!2026'); setError(''); }}>{roles[role].name}</button>)}
+        {(Object.keys(roles) as Role[]).map(role => <button key={role} type="button" onClick={() => { setEmail(role + '@example.test'); setPassword('PearlDemo!2026'); setError(''); }}>{roles[role].name}</button>)}
       </div></details>}
       <button className="link-button" type="button" onClick={() => { setRegister(!register); setError(''); setPassword(''); }}>{register ? 'Back to sign in' : 'Create a demo attendee account'}</button>
     </div></section>
@@ -78,32 +128,33 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
 }
 
 function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
-  const [fest, setFest] = useState<Fest|null>(null);
+  const [fest, setFest] = useState<Fest | null>(null);
   const [scope, setScope] = useState('');
   const [workspaceError, setWorkspaceError] = useState('');
   const [workspaceRetry, setWorkspaceRetry] = useState(0);
-  const [people, setPeople] = useState<Person[]|null>(null);
+  const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState('');
   const [page, setPage] = useState<Page>(defaultPage[user.role]);
   const [busy, setBusy] = useState(false);
   const navigation = roleNavigation[user.role];
+  const activeItem = navigation.find(item => item.page === page) ?? navigation[0]!;
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setWorkspaceError('');
       try {
-        const result = await api<{fest: Fest}>('/workspace');
+        const result = await api<{ fest: Fest }>('/workspace');
         if (cancelled) return;
         setFest(result.fest);
-        if (user.clubId) { const v = await api<{club: {name: string}}>('/clubs/'+user.clubId); if (!cancelled) setScope(v.club.name); }
-        if (user.vendorId) { const v = await api<{vendor: {name: string}}>('/vendors/'+user.vendorId); if (!cancelled) setScope(v.vendor.name); }
+        if (user.clubId) { const v = await api<{ club: { name: string } }>('/clubs/' + user.clubId); if (!cancelled) setScope(v.club.name); }
+        if (user.vendorId) { const v = await api<{ vendor: { name: string } }>('/vendors/' + user.vendorId); if (!cancelled) setScope(v.vendor.name); }
       } catch (err) { if (!cancelled) setWorkspaceError(message(err)); }
     }
     void load(); return () => { cancelled = true; };
   }, [user, workspaceRetry]);
   async function openPeople() {
     setPage('people'); setPeople(null); setError('');
-    try { const result = await api<{users: Person[]}>('/admin/people'); setPeople(result.users); }
+    try { const result = await api<{ users: Person[] }>('/admin/people'); setPeople(result.users); }
     catch (err) { setError(message(err)); }
   }
   function navigate(next: Page) {
@@ -122,13 +173,13 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
       case 'gate': return <GateCheckin entryPaused={Boolean(fest?.entry_paused_at)} festClosed={Boolean(fest?.closed_at)}/>;
       case 'attendance': return <GateHistory/>;
       case 'dashboard': return <Dashboard onControlsChanged={() => setWorkspaceRetry(n => n + 1)}/>;
-      case 'wallet': return <Wallet key={user.id+'-'+user.festId} userId={user.id} festId={user.festId}/>;
+      case 'wallet': return <Wallet key={user.id + '-' + user.festId} userId={user.id} festId={user.festId}/>;
       case 'scan': return <VendorCoupons/>;
       case 'sales': return <VendorHistory/>;
-      case 'venues': return fest ? <BookingCalendar fest={fest} admin={user.role==='admin'}/> : festStatus;
-      case 'requests': return <BookingRequests admin={user.role==='admin'}/>;
+      case 'venues': return fest ? <BookingCalendar fest={fest} admin={user.role === 'admin'}/> : festStatus;
+      case 'requests': return <BookingRequests admin={user.role === 'admin'}/>;
       case 'home': return <>
-        <h1>{fest?.name ?? 'ATLAS'}</h1><p className="lead">{roles[user.role].description}</p>
+        <PageHeader eyebrow="WORKSPACE OVERVIEW" title={fest?.name ?? 'ATLAS'} description={roles[user.role].description}/>
         <article className="panel"><h2>Account and access</h2><dl>
           <div><dt>Role</dt><dd>{roles[user.role].name}</dd></div>
           <div><dt>Demo identity</dt><dd>{user.email}</dd></div>
@@ -137,38 +188,85 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
         </dl>{!fest && !workspaceError && <p role="status">Loading fest information.</p>}</article>
       </>;
       case 'people': return <>
-        <h1>Demo accounts</h1><p className="lead">Read-only directory of synthetic accounts in this fest.</p>
+        <PageHeader eyebrow="DIRECTORY" title="Demo accounts" description="Read-only directory of synthetic accounts in this fest."/>
         {people ? <div className="panel table-wrap"><table><thead><tr><th>Name</th><th>Role</th></tr></thead><tbody>{people.map(p => <tr key={p.id}><td>{p.displayName}</td><td>{roles[p.role].name}</td></tr>)}</tbody></table>{!people.length && <p>No accounts found.</p>}</div> : !error && <p role="status">Loading accounts.</p>}
       </>;
     }
   }
-  return <div className="workspace" data-compact-nav={navigation.length <= 3}>
-    <header className="workspace-header">
-      <Brand showFullForm/>
-      <div className="workspace-context"><strong>{fest?.name ?? 'Fest workspace'}</strong><small>{navigation.find(item => item.page === page)?.label}</small></div>
-      <div className="account"><strong>{user.displayName}</strong><small>{roles[user.role].name}</small></div>
-      <div className="account-actions"><ThemeToggleButton/><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
-    </header>
-    <aside className="sidebar"><div className="sidebar-role"><small>Workspace</small><strong>{roles[user.role].name}</strong></div><nav aria-label="Workspace">
-      {navigation.map(item => <button key={item.page} aria-current={page === item.page ? 'page' : undefined} className={page === item.page ? 'selected' : ''} onClick={() => navigate(item.page)}>{item.label}</button>)}
-    </nav></aside>
-    <div className="main-area"><main className="content">
-      {fest?.closed_at && <p className="error" role="status">The fest window is closed by the administrator. Wallet top-ups, new coupons, and new passes are paused.</p>}
-      {!fest?.closed_at && fest?.entry_paused_at && <p className="error" role="status">Attendee gate entry is currently paused by the administrator due to crowd control.</p>}
-      {workspaceError && <div className="error" role="alert"><p>{workspaceError}</p><button className="secondary" onClick={() => setWorkspaceRetry(n => n+1)}>Retry workspace</button></div>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {renderPage()}
-    </main></div>
+  const festStateTone = fest?.closed_at ? 'rejected' : fest?.entry_paused_at ? 'pending' : 'approved';
+  const festStateLabel = fest?.closed_at ? 'Closed' : fest?.entry_paused_at ? 'Entry paused' : 'Live';
+  return <div className="workspace" data-compact-nav={navigation.length <= 6}>
+    <aside className="sidebar">
+      <div className="sidebar-brand"><Brand/></div>
+      <div className="sidebar-role">
+        <span className="sidebar-role-icon">{roles[user.role].icon()}</span>
+        <div className="sidebar-role-copy">
+          <small>Workspace</small>
+          <strong>{roles[user.role].name}</strong>
+        </div>
+      </div>
+      <nav aria-label="Workspace">
+        {navigation.map(item => (
+          <button
+            key={item.page}
+            aria-current={page === item.page ? 'page' : undefined}
+            className={page === item.page ? 'selected' : ''}
+            onClick={() => navigate(item.page)}
+          >
+            <span className="nav-icon">{item.icon()}</span>
+            <span className="nav-label">{item.label}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="sidebar-footer">
+        <div className="sidebar-fest-card">
+          <span className="sidebar-fest-name">{fest?.name ?? 'Fest workspace'}</span>
+          {fest && <StatusBadge tone={festStateTone}>{festStateLabel}</StatusBadge>}
+        </div>
+      </div>
+    </aside>
+    <div className="main-area">
+      <header className="workspace-header">
+        <div className="topbar-brand-mobile"><Brand/></div>
+        <div className="workspace-context">
+          <strong>{activeItem.label}</strong>
+          <small>{fest?.name ?? 'Fest workspace'}</small>
+        </div>
+        <div className="account"><strong>{user.displayName}</strong><small>{roles[user.role].name}</small></div>
+        <div className="account-actions"><ThemeToggleButton/><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
+      </header>
+      <main id="main" className="content">
+        {fest?.closed_at && <p className="error" role="status">The fest window is closed by the administrator. Wallet top-ups, new coupons, and new passes are paused.</p>}
+        {!fest?.closed_at && fest?.entry_paused_at && <p className="error" role="status">Attendee gate entry is currently paused by the administrator due to crowd control.</p>}
+        {workspaceError && <div className="error" role="alert"><p>{workspaceError}</p><button className="secondary" onClick={() => setWorkspaceRetry(n => n + 1)}>Retry workspace</button></div>}
+        {error && <p className="error" role="alert">{error}</p>}
+        {renderPage()}
+      </main>
+    </div>
+    <nav className="bottom-tabs" aria-label={roles[user.role].name + ' workspace tabs'}>
+      {navigation.map(item => (
+        <button
+          key={item.page}
+          type="button"
+          aria-current={page === item.page ? 'page' : undefined}
+          className={page === item.page ? 'selected' : ''}
+          onClick={() => navigate(item.page)}
+        >
+          <span className="nav-icon">{item.icon()}</span>
+          <span className="bottom-tab-label">{item.shortLabel ?? item.label}</span>
+        </button>
+      ))}
+    </nav>
   </div>;
 }
 
 function App() {
-  const [user, setUser] = useState<User|null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   async function refresh() {
     setError('');
-    try { const data = await api<{user: User}>('/auth/me'); setUser(data.user); }
+    try { const data = await api<{ user: User }>('/auth/me'); setUser(data.user); }
     catch (err) { if (err instanceof RequestError && err.status === 401) { setUser(null); } else { setError(message(err)); throw err; } }
     finally { setLoading(false); }
   }

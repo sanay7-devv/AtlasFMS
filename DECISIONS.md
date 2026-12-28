@@ -157,3 +157,12 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - Added `ThemeToggleButton` (Sun/Moon quick toggle) beside `Settings` in the workspace header and guest invitation screen, plus `Light` / `Dark` / `System` mode selector and live light/dark swatches inside the `Appearance` dialog.
 - Replaced hardcoded white text on accent buttons/slots/wallet card with `var(--on-accent)` so dark mode maintains readable contrast across all five palettes.
 - **Candid note on full zip replication:** We have **not** added Next.js routing, mock `signInAs` shortcuts, plaintext `TOONMELA|PAY|...` QR strings, debit-at-redemption, or unapproved out-of-scope backend modules (public programme/landing, notifications, saved events, admin users/rooms/audit) because those either conflict with the PERN/security rules or sit outside the current mandatory hackathon brief.
+
+## 28 Dec 2026 — Zip-matched AppShell, Sidebar, TopBar & BottomTabs (`ui-redesign`)
+
+- Replicated the structural layout from `design_reference/components/shell/{app-shell,sidebar,top-bar,nav-panel,bottom-tabs}.tsx` directly inside our PERN Vite app:
+  - Fixed-height sticky `240px` desktop sidebar (`Brand`, `mustard-soft` rounded Workspace role card with icon box, icon+label navigation with `3px 3px 0` active tab, bottom fest live status card).
+  - Sticky `64px` TopBar displaying active section title, fest name, account pill, `ThemeToggleButton`, `Appearance`, and `Sign out` (kept single instances of `Settings` and `Sign out` to avoid Playwright strict-locator collisions).
+  - Mobile bottom tab bar (`64px` + safe-area inset) with icons, short labels, and the marigold top-notch active indicator across all five roles.
+  - Zero-dependency inline SVG icons in `client/icons.tsx` (₹0 budget, offline-safe, no new npm packages).
+- Added `ThemeToggleButton` and `Appearance` to the `SignIn` intro header so all 5 palettes and dark mode can be previewed before signing in.

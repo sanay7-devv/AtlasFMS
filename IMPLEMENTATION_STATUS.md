@@ -209,3 +209,10 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - Updated `client/styles.css`, `client/wallet.css`, `client/bookings.css`, `client/main.tsx`, and `client/Attendance.tsx` to use `[data-style="toon"]`, `var(--on-accent)`, and `ThemeToggleButton`.
 - Expanded `tests/unit/appearance.test.ts` (18/18 unit tests total).
 - Verified `npm run build` (`409.96 kB` / `134.25 kB` gzip JS; `40.01 kB` / `8.72 kB` gzip CSS), `npm run lint`, and `npm test` (18/18). Real PostgreSQL integration and Chrome E2E suites remain required before merging `ui-redesign` → `main`.
+
+## 28 Dec 2026 — Zip-matched AppShell, Sidebar, TopBar & BottomTabs (`ui-redesign`)
+
+- Created `client/icons.tsx` with crisp zero-dependency line icons matching the zip's Lucide navigation icons.
+- Rebuilt `Workspace` shell in `client/main.tsx` and `client/styles.css` to match the zip's fixed `240px` sidebar, `mustard-soft` role card, sticky `64px` top bar, and mobile icon bottom tabs with marigold top-notch indicator across all five roles (`attendee`, `organiser`, `vendor`, `gate`, `admin`).
+- Added `ThemeToggleButton` + `Appearance` to `SignIn` and upgraded `home`/`people` pages with `PageHeader`.
+- Verified `npm run build` (`415.16 kB` / `135.22 kB` gzip JS; `41.34 kB` / `8.95 kB` gzip CSS), `npm run lint`, and `npm test` (18/18). Real PostgreSQL integration and Chrome E2E checks remain required before merging `ui-redesign` → `main`.

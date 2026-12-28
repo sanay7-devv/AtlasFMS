@@ -302,3 +302,10 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 - `npm run lint`: **PASS**.
 - `npm test`: **PASS** (`18/18`, `2927.83 ms`, including new mode/palette tests in `tests/unit/appearance.test.ts`).
 - **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (also note `scripts/check-screens.cjs` still tests the two original themes unless updated to cover the new palettes/dark mode).
+
+## 28 Dec 2026 — Zip-matched AppShell, Sidebar, TopBar & BottomTabs (`ui-redesign`)
+
+- `npm run build`: **PASS** (`dist/web/assets/index-CPMm0uVk.js` `415.16 kB` / `135.22 kB` gzip; CSS `41.34 kB` / `8.95 kB` gzip).
+- `npm run lint`: **PASS**.
+- `npm test`: **PASS** (`18/18`, `2764.16 ms`).
+- **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (note: check mobile bottom-tab wrapping on `admin`'s 6 tabs at 375px during browser verification!).

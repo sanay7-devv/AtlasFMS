@@ -174,3 +174,8 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - User asked to implement the remaining themes from `design_reference.zip` and replicate its UI closely in our existing project on `ui-redesign`.
 - Ported all 4 zip palette families (`festival`, `fall`, `dew`, `rays`) + `light`/`dark`/`system` mode + `ThemeToggleButton`, kept `professional` backwards-compatible, switched Toon Mela CSS rules to `data-style="toon"`, fixed dark-mode contrast with `var(--on-accent)`, and updated unit tests (18/18 pass).
+
+## 28 Dec 2026 — Zip-matched AppShell, Sidebar, TopBar & BottomTabs (`ui-redesign`)
+
+- User requested matching the exact navbar, layout styles, and design architecture from `design_reference.zip` across all workspaces while keeping our integrated Express/PostgreSQL backend intact.
+- Created `client/icons.tsx` and updated `client/main.tsx` + `client/styles.css` for the exact 240px sidebar, mustard role card, 64px sticky top bar, and mobile bottom tabs with marigold active notch across all 5 roles. Verified build, lint, and 18/18 unit tests.
