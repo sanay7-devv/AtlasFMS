@@ -149,3 +149,11 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **Security & ledger invariants preserved:** No backend API, schema, auth, CSRF `Origin`, rate-limiting, atomic PostgreSQL row-lock, opaque encrypted QR token, or integer-paise logic was altered or weakened. Rejected mock-only shortcuts (`signInAs`, plaintext `TOONMELA|PAY|...` QR strings, debit-at-redemption).
 - **Theme compatibility:** Preserved the two existing themes (`festival` default and `professional`) so user preferences and `appearance.test.ts` remain intact.
 - **Accessible selectors preserved:** Kept all existing headings, labels, button texts, and `aria-label` contracts for compatibility with Chrome E2E suites.
+
+## 28 Dec 2026 — Full Toon Mela palette families & Light/Dark/System mode (`ui-redesign`)
+
+- Ported all four exact palette families from `design_reference/app/globals.css` & `lib/themes.ts` (`festival`, `fall`, `dew`, `rays`) with both **light** and **dark** token sets, plus kept `professional` (now with dark mode too) for backwards compatibility.
+- Split structural styling from palette selection using `data-style="toon"` (for `festival | fall | dew | rays`) vs `data-style="minimal"` (for `professional`) so all four Toon Mela palettes share the exact comic borders, offset shadows, KiteMark, ticket stubs, and mascot styling without duplicating CSS rules.
+- Added `ThemeToggleButton` (Sun/Moon quick toggle) beside `Settings` in the workspace header and guest invitation screen, plus `Light` / `Dark` / `System` mode selector and live light/dark swatches inside the `Appearance` dialog.
+- Replaced hardcoded white text on accent buttons/slots/wallet card with `var(--on-accent)` so dark mode maintains readable contrast across all five palettes.
+- **Candid note on full zip replication:** We have **not** added Next.js routing, mock `signInAs` shortcuts, plaintext `TOONMELA|PAY|...` QR strings, debit-at-redemption, or unapproved out-of-scope backend modules (public programme/landing, notifications, saved events, admin users/rooms/audit) because those either conflict with the PERN/security rules or sit outside the current mandatory hackathon brief.

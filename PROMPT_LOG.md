@@ -169,3 +169,8 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 - **Branch:** `ui-redesign` (branched off `feat/fest-controls-and-brand` `4642ca3`).
 - **Requests:** User supplied `design_reference.zip` for phased UI/design-architecture integration while preserving hackathon brief rules, backend security, and zero merge conflicts with `main`.
 - **Actions:** Backfilled Phase 1 (`f984451`) and implemented Phases 2–4 across `client/` (`tokens.css`, `Mascot.tsx`, `Brand.tsx`, `ui.tsx`, `styles.css`, `Wallet.tsx`, `wallet.css`, `Bookings.tsx`, `bookings.css`, `Attendance.tsx`, `attendance.css`). No backend/DB/schema changes in Phases 1–4. Verified `npm run build`, `npm run lint`, and `npm test` (17/17).
+
+## 28 Dec 2026 — Full Toon Mela palettes & dark mode (`ui-redesign`)
+
+- User asked to implement the remaining themes from `design_reference.zip` and replicate its UI closely in our existing project on `ui-redesign`.
+- Ported all 4 zip palette families (`festival`, `fall`, `dew`, `rays`) + `light`/`dark`/`system` mode + `ThemeToggleButton`, kept `professional` backwards-compatible, switched Toon Mela CSS rules to `data-style="toon"`, fixed dark-mode contrast with `var(--on-accent)`, and updated unit tests (18/18 pass).

@@ -200,3 +200,12 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - **Phase 4 (Scanners, Vendor Sales & Admin Dashboard):** Updated `client/Wallet.tsx` (`VendorCoupons`, `VendorHistory`), `client/Attendance.tsx` (`GateCheckin`, `GateHistory`, `Dashboard`), and `client/attendance.css` with dark viewfinder framing (`--scan` / `--on-scan`), `MetricCard` KPI grid, `PageHeader`, and `EmptyState`. All verify→confirm, replay, fest-close, entry-pause, and polling logic untouched.
 - **Verification:** `npm run build` (typecheck + Vite + server tsc), `npm run lint`, and `npm test` (17/17) passed (exit `0`). Chrome E2E (`npm run test:browser:*`), `npm run test:integration`, and `npm run verify:local` were **not** run in this pass and remain required before merging `ui-redesign` into `main`.
 - **Optional Phase 5 (not started):** Additional backend routes/screens from `design_reference.zip` (e.g., public landing/programme/venues, notifications, saved events, admin rooms/users/audit) are outside the current mandatory gate and await explicit candidate scope approval.
+
+## 28 Dec 2026 — Full Toon Mela palette families & Light/Dark/System mode (`ui-redesign`)
+
+- Updated `client/appearance.ts` with `festival`, `fall`, `dew`, `rays`, `professional` palettes and `light`, `dark`, `system` color modes (`data-theme`, `data-style`, `.dark`, `data-mode`).
+- Ported exact light and `.dark` CSS tokens for all four zip palettes plus dark mode for `professional` into `client/tokens.css`.
+- Updated `client/AppearanceSettings.tsx` & `client/appearance.css` with `ThemeToggleButton` (Sun/Moon) and `Appearance` dialog supporting color mode + palette swatches.
+- Updated `client/styles.css`, `client/wallet.css`, `client/bookings.css`, `client/main.tsx`, and `client/Attendance.tsx` to use `[data-style="toon"]`, `var(--on-accent)`, and `ThemeToggleButton`.
+- Expanded `tests/unit/appearance.test.ts` (18/18 unit tests total).
+- Verified `npm run build` (`409.96 kB` / `134.25 kB` gzip JS; `40.01 kB` / `8.72 kB` gzip CSS), `npm run lint`, and `npm test` (18/18). Real PostgreSQL integration and Chrome E2E suites remain required before merging `ui-redesign` → `main`.

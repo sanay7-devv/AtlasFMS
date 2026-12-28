@@ -5,7 +5,7 @@ import { QRScanner } from './QRScanner';
 import { toDataURL } from 'qrcode';
 import { istDay,showInstant } from './booking-time';
 import { rupees } from './money';
-import { Appearance } from './AppearanceSettings';
+import { Appearance, ThemeToggleButton } from './AppearanceSettings';
 import { Brand } from './Brand';
 import './attendance.css';
 
@@ -30,7 +30,7 @@ export function GuestInvitation({invitation}:{invitation:string}){
   const [data,setData]=useState<(Guest&Pass)|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
   async function load(){setLoading(true);setError('');try{setData(await api('/guest/invitation',{invitation}));}catch(e){setData(null);setError(message(e));}finally{setLoading(false);}}
   useEffect(()=>{void load();},[invitation]);
-  return <main className="guest-invitation"><div className="booking-heading"><Brand/><Appearance/></div><h1>Guest invitation</h1>{error&&<p role="alert" className="error">{error}</p>}{data?<><section className="panel wallet-section"><h2>{data.alias}</h2><dl><div><dt>Event</dt><dd>{data.event_name}</dd></div><div><dt>Venue</dt><dd>{data.venue_name}</dd></div><div><dt>Reporting time</dt><dd>{ist(data.reporting_at)}</dd></div><div><dt>Event time</dt><dd>{ist(data.event_at)}</dd></div><div><dt>Logistics</dt><dd>{data.logistics||'No additional instructions.'}</dd></div></dl></section><PassCard pass={data}/></>:loading?<p role="status">Loading invitation.</p>:null}<div className="wallet-actions"><button className="secondary" disabled={loading} onClick={()=>void load()}>Refresh invitation</button><a className="secondary" href="/">Staff / attendee sign in</a></div></main>;
+  return <main className="guest-invitation"><div className="booking-heading"><Brand/><div className="account-actions"><ThemeToggleButton/><Appearance/></div></div><h1>Guest invitation</h1>{error&&<p role="alert" className="error">{error}</p>}{data?<><section className="panel wallet-section"><h2>{data.alias}</h2><dl><div><dt>Event</dt><dd>{data.event_name}</dd></div><div><dt>Venue</dt><dd>{data.venue_name}</dd></div><div><dt>Reporting time</dt><dd>{ist(data.reporting_at)}</dd></div><div><dt>Event time</dt><dd>{ist(data.event_at)}</dd></div><div><dt>Logistics</dt><dd>{data.logistics||'No additional instructions.'}</dd></div></dl></section><PassCard pass={data}/></>:loading?<p role="status">Loading invitation.</p>:null}<div className="wallet-actions"><button className="secondary" disabled={loading} onClick={()=>void load()}>Refresh invitation</button><a className="secondary" href="/">Staff / attendee sign in</a></div></main>;
 }
 export function GuestAdmin({fest}:{fest:Fest}){
   const [guests,setGuests]=useState<Guest[]|null>(null),[venues,setVenues]=useState<{id:string;name:string}[]>([]);

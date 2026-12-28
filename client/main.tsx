@@ -2,10 +2,10 @@ import React, { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { api, message, RequestError, type Fest } from './api';
-import { Appearance } from './AppearanceSettings';
+import { Appearance, ThemeToggleButton } from './AppearanceSettings';
 import { Brand } from './Brand';
 import { PatangMascot } from './Mascot';
-import { applyTheme, readTheme } from './appearance';
+import { applyMode, applyTheme, readMode, readTheme } from './appearance';
 import { BookingCalendar, BookingRequests } from './Bookings';
 import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
 import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
@@ -147,7 +147,7 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
       <Brand showFullForm/>
       <div className="workspace-context"><strong>{fest?.name ?? 'Fest workspace'}</strong><small>{navigation.find(item => item.page === page)?.label}</small></div>
       <div className="account"><strong>{user.displayName}</strong><small>{roles[user.role].name}</small></div>
-      <div className="account-actions"><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
+      <div className="account-actions"><ThemeToggleButton/><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
     </header>
     <aside className="sidebar"><div className="sidebar-role"><small>Workspace</small><strong>{roles[user.role].name}</strong></div><nav aria-label="Workspace">
       {navigation.map(item => <button key={item.page} aria-current={page === item.page ? 'page' : undefined} className={page === item.page ? 'selected' : ''} onClick={() => navigate(item.page)}>{item.label}</button>)}
@@ -178,5 +178,11 @@ function App() {
   return user ? <Workspace user={user} onSignOut={async () => { await api('/auth/logout', {}); setUser(null); }}/> : <SignIn onSignedIn={refresh}/>;
 }
 applyTheme(readTheme());
+applyMode(readMode());
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (readMode() === 'system') applyMode('system');
+  });
+}
 const invitation = new URLSearchParams(location.hash.slice(1)).get('invite');
 createRoot(document.getElementById('root')!).render(<React.StrictMode>{invitation !== null ? <GuestInvitation invitation={invitation}/> : <App/>}</React.StrictMode>);

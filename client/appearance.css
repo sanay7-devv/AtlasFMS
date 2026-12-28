@@ -1,4 +1,4 @@
-.appearance-trigger, .appearance form button {
+.appearance-trigger, .theme-toggle-btn, .appearance form button {
   min-height: 44px;
   padding: 10px 15px;
   border-radius: var(--radius-sm);
@@ -8,9 +8,19 @@
   font-weight: 600;
   cursor: pointer;
 }
-.appearance-trigger:hover { background: var(--accent-soft); border-color: var(--accent); }
+.theme-toggle-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+.appearance-trigger:hover, .theme-toggle-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
 .appearance {
-  width: min(420px, calc(100% - 32px));
+  width: min(460px, calc(100% - 32px));
   max-height: calc(100dvh - 36px);
   color: var(--ink);
   background: var(--canvas);
@@ -21,9 +31,43 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.appearance::backdrop { background: rgb(20 26 26 / 48%); }
+.appearance::backdrop { background: var(--scrim); }
 .appearance h2 { font: var(--display-weight) 28px/1.2 var(--display); letter-spacing: var(--tracking); margin: 0; }
 .appearance p { color: var(--muted); margin: 6px 0 16px; }
+.appearance-mode-group {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.appearance-legend {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.appearance-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.appearance-mode-btn {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: var(--control-frame);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.appearance-mode-btn[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--stroke);
+  box-shadow: var(--control-lift);
+}
 .appearance-option {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -31,7 +75,7 @@
   gap: 12px;
   padding: 12px;
   background: var(--surface);
-  margin: 12px 0;
+  margin: 10px 0;
   border: var(--control-frame);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -45,8 +89,8 @@
 .appearance-swatch i:nth-child(2) { background: var(--highlight); }
 .appearance-swatch i:nth-child(3) { background: var(--ink); }
 .appearance-swatch i:last-child { background: var(--accent); }
-.appearance form button { width: 100%; border: var(--primary-frame); background: var(--accent); color: white; box-shadow: var(--control-lift); }
+.appearance form button { width: 100%; border: var(--primary-frame); background: var(--accent); color: var(--on-accent); box-shadow: var(--control-lift); }
 .appearance form button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.appearance :focus-visible, .appearance-trigger:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.appearance :focus-visible, .appearance-trigger:focus-visible, .theme-toggle-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 @media (max-width: 820px) { .account-actions > .appearance-trigger { padding: 8px 10px; font-size: 13px; } }
 @media (max-width: 375px) { .account-actions > .appearance-trigger { padding-inline: 8px; } }

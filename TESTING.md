@@ -295,3 +295,10 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
   - `npm run test:integration` (PostgreSQL integration/concurrency suites)
   - `npm run test:browser:bookings`, `test:browser:wallet`, `test:browser:attendance`, `test:browser:screens`
   - `npm run verify:local`
+
+## 28 Dec 2026 — Full Toon Mela palettes & Light/Dark/System mode (`ui-redesign`)
+
+- `npm run build`: **PASS** (`dist/web/assets/index-r40F4uYG.js` `409.96 kB` / `134.25 kB` gzip; CSS `40.01 kB` / `8.72 kB` gzip).
+- `npm run lint`: **PASS**.
+- `npm test`: **PASS** (`18/18`, `2927.83 ms`, including new mode/palette tests in `tests/unit/appearance.test.ts`).
+- **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (also note `scripts/check-screens.cjs` still tests the two original themes unless updated to cover the new palettes/dark mode).
