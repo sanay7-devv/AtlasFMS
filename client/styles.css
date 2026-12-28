@@ -369,3 +369,180 @@ td { overflow-wrap: anywhere; }
   [data-theme="festival"] .intro-mascot { width: 70px; margin-bottom: var(--space-2); }
   [data-theme="festival"] .form-area { padding-inline: 16px; }
 }
+
+/* Phase 1 Toon Mela design-reference foundation primitives */
+.brand-kite { display: none; flex: none; }
+[data-theme="festival"] .brand-kite { display: block; }
+[data-theme="festival"] .brand-mark { display: none; }
+
+.text-money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.page-header-copy { display: grid; gap: 4px; min-width: 0; }
+.page-header-copy .eyebrow { margin-bottom: 2px; }
+.page-header-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.comic-panel {
+  border: 2px solid var(--stroke);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 0 var(--stroke);
+  background: var(--surface);
+  color: var(--ink);
+  padding: var(--space-5);
+}
+.comic-panel-lg {
+  border: 2px solid var(--stroke);
+  border-radius: 12px;
+  box-shadow: 5px 5px 0 0 var(--stroke);
+  background: var(--surface);
+  color: var(--ink);
+  padding: var(--space-6);
+}
+
+.metric-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  border: var(--frame);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.metric-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.metric-value {
+  font-family: var(--display);
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.1;
+  color: var(--ink);
+}
+.metric-hint { color: var(--muted); }
+[data-theme="festival"] .metric-tone-mustard { background: var(--mustard-soft); }
+[data-theme="festival"] .metric-tone-accent { background: var(--accent-soft); }
+[data-theme="festival"] .metric-tone-success { background: var(--green-soft); }
+[data-theme="festival"] .metric-tone-danger { background: var(--tomato-soft); }
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-5);
+  border: var(--frame);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.empty-state p { max-width: 420px; }
+.empty-state-action { margin-top: var(--space-2); }
+.empty-state-mascot { display: none; }
+[data-theme="festival"] .empty-state-mascot { display: block; }
+
+/* Perforated ticket stub primitive for passes and coupons */
+.ticket-stub {
+  --stub-w: 4.75rem;
+  --notch: 0.625rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub-w);
+  border: 2px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 0 var(--stroke);
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub-w) - 1px) 0, transparent 97%, #000 100%) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub-w) - 1px) 100%, transparent 97%, #000 100%) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub-w) - 1px) 0, transparent 97%, #000 100%) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub-w) - 1px) 100%, transparent 97%, #000 100%) bottom / 100% 51% no-repeat;
+}
+.ticket-stub::before {
+  content: '';
+  position: absolute;
+  top: 0.9rem;
+  bottom: 0.9rem;
+  left: calc(100% - var(--stub-w) - 1px);
+  border-left: 2px dashed var(--stroke);
+  opacity: 0.55;
+}
+.ticket-stub-body {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+}
+.ticket-stub-rail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+}
+.ticket-rail-label {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.ticket-stamp {
+  justify-self: start;
+  transform: rotate(-3deg);
+  border: 2px solid var(--tomato);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tomato-ink);
+}
+
+/* Status badge variants (extends existing .booking-status styles) */
+.booking-status.cancelled, .booking-status.expired {
+  background: var(--status-cancelled-bg);
+  color: var(--status-cancelled-fg);
+}
+.booking-status.used {
+  background: var(--status-used-bg);
+  color: var(--status-used-fg);
+}
+.booking-status.revoked {
+  background: var(--status-revoked-bg);
+  color: var(--status-revoked-fg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme="festival"] .intro-mascot {
+    animation: toon-float 7s ease-in-out infinite;
+  }
+  .mascot-float { animation: toon-float 7s ease-in-out infinite; }
+  .mascot-nod { animation: toon-nod 2.8s ease-in-out infinite; }
+}
+@keyframes toon-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+@keyframes toon-nod {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
