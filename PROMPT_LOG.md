@@ -179,3 +179,8 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - User requested matching the exact navbar, layout styles, and design architecture from `design_reference.zip` across all workspaces while keeping our integrated Express/PostgreSQL backend intact.
 - Created `client/icons.tsx` and updated `client/main.tsx` + `client/styles.css` for the exact 240px sidebar, mustard role card, 64px sticky top bar, and mobile bottom tabs with marigold active notch across all 5 roles. Verified build, lint, and 18/18 unit tests.
+
+## 28 Dec 2026 — Split Sign-In redesign (`ui-redesign`)
+
+- User supplied 3 reference screenshots for the Sign-In page and asked to keep the split partition, drop the verbose workspace list in screenshot 3, label the attendee demo login as Student, and adapt creatively.
+- Implemented in `client/icons.tsx`, `client/main.tsx`, and `client/styles.css`; kept real `/api/auth/login` verification (fill-only demo desks). Verified build, lint, and 18/18 unit tests.

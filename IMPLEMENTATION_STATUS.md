@@ -216,3 +216,9 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - Rebuilt `Workspace` shell in `client/main.tsx` and `client/styles.css` to match the zip's fixed `240px` sidebar, `mustard-soft` role card, sticky `64px` top bar, and mobile icon bottom tabs with marigold top-notch indicator across all five roles (`attendee`, `organiser`, `vendor`, `gate`, `admin`).
 - Added `ThemeToggleButton` + `Appearance` to `SignIn` and upgraded `home`/`people` pages with `PageHeader`.
 - Verified `npm run build` (`415.16 kB` / `135.22 kB` gzip JS; `41.34 kB` / `8.95 kB` gzip CSS), `npm run lint`, and `npm test` (18/18). Real PostgreSQL integration and Chrome E2E checks remain required before merging `ui-redesign` → `main`.
+
+## 28 Dec 2026 — Split Sign-In redesign (`ui-redesign`)
+
+- Added `EyeIcon`, `EyeOffIcon`, and `ArrowRightIcon` to `client/icons.tsx`.
+- Updated `SignIn` in `client/main.tsx` and `client/styles.css`: preserved split partition, concise highlight pills on intro side, comic card with peeking `PatangMascot`, password visibility toggle, arrow submit button, inline account-creation switch, and `DEMO ACCOUNTS` desk list (`Demo only` badge; fills credentials only, no auth bypass).
+- Verified `npm run build` (`417.61 kB` / `135.80 kB` gzip JS; `43.58 kB` / `9.33 kB` gzip CSS), `npm run lint`, and `npm test` (18/18).

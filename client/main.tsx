@@ -7,8 +7,11 @@ import { Brand } from './Brand';
 import { PatangMascot } from './Mascot';
 import { PageHeader, StatusBadge } from './ui';
 import {
+  ArrowRightIcon,
   CalendarIcon,
   ChartIcon,
+  EyeIcon,
+  EyeOffIcon,
   GuestIcon,
   HistoryIcon,
   HomeIcon,
@@ -78,11 +81,20 @@ const festTime = (value: string) => new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata',
 }).format(new Date(value));
 
+const demoDesks: { role: Role; label: string; subtitle: string }[] = [
+  { role: 'attendee', label: 'Student', subtitle: 'Wallet, coupons & entry pass' },
+  { role: 'organiser', label: 'Club', subtitle: 'Venue calendar & requests' },
+  { role: 'vendor', label: 'Vendor', subtitle: 'Coupon scan & stall sales' },
+  { role: 'gate', label: 'Gate', subtitle: 'Entry pass check-in' },
+  { role: 'admin', label: 'Admin', subtitle: 'Approvals, guests & overview' },
+];
+
 function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [register, setRegister] = useState(false);
   const [google, setGoogle] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(new URLSearchParams(location.search).get('auth') === 'google-failed' ? 'Google sign-in could not be completed.' : '');
@@ -102,27 +114,67 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
         <div className="account-actions"><ThemeToggleButton/><Appearance/></div>
       </div>
       <div className="intro-message">
-        <PatangMascot className="intro-mascot" size={144}/>
         <p className="eyebrow">CAMPUS FEST OPERATIONS</p>
         <h1>Make the fest<br/>work together.</h1>
-        <p>One workspace for the people who attend, organise and run the fest.</p>
+        <p>One calm workspace for students, clubs, stalls, gates and the fest desk — powered by live PostgreSQL rules.</p>
+        <div className="intro-highlights" aria-label="Highlights">
+          <span className="intro-pill">Atomic bookings</span>
+          <span className="intro-pill">Mock QR coupons</span>
+          <span className="intro-pill">Live gate check-in</span>
+        </div>
       </div>
     </section>
-    <section className="form-area"><div className="form-card">
-      <h2>{register ? 'Create an attendee account' : 'Sign in'}</h2>
-      <p className="muted">{register ? 'Use a fictional name and @example.test email.' : 'Use your assigned synthetic demo account.'}</p>
+    <section className="form-area"><div className="form-card signin-card">
+      <PatangMascot className="signin-mascot" size={96}/>
+      <h2>{register ? 'Create a student account' : 'Sign in'}</h2>
+      <p className="muted">{register ? 'Use a fictional name and @example.test email to unlock your attendee workspace.' : 'Students, clubs, vendors and the fest team sign in here.'}</p>
       <form onSubmit={submit}>
         {register && <label>Display name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" placeholder="Demo alias"/></label>}
         <label>Demo email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" placeholder="attendee@example.test"/></label>
-        <label>Password<input type="password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} autoComplete={register ? 'new-password' : 'current-password'}/></label>
+        <label>Password
+          <span className="password-field">
+            <input type={showPassword ? 'text' : 'password'} required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} autoComplete={register ? 'new-password' : 'current-password'} placeholder="Your password"/>
+            <button type="button" className="password-toggle" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <EyeOffIcon width={18} height={18}/> : <EyeIcon width={18} height={18}/>}
+            </button>
+          </span>
+        </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Please wait.' : register ? 'Create account' : 'Sign in'}</button>
+        <button className="primary signin-submit" disabled={busy}>
+          <span>{busy ? 'Please wait.' : register ? 'Create account' : 'Sign in'}</span>
+          {!busy && <ArrowRightIcon width={18} height={18}/>}
+        </button>
       </form>
       {!register && google && <a className="secondary" href="/api/auth/google/start">Continue with approved Google account</a>}
-      {!register && <details><summary>Demo account credentials</summary><p>Choose an account to fill in the synthetic credentials.</p><div className="demo-users">
-        {(Object.keys(roles) as Role[]).map(role => <button key={role} type="button" onClick={() => { setEmail(role + '@example.test'); setPassword('PearlDemo!2026'); setError(''); }}>{roles[role].name}</button>)}
-      </div></details>}
-      <button className="link-button" type="button" onClick={() => { setRegister(!register); setError(''); setPassword(''); }}>{register ? 'Back to sign in' : 'Create a demo attendee account'}</button>
+      <p className="signin-switch">
+        {register ? 'Already have an account? ' : 'New to ATLAS? '}
+        <button className="link-button inline-link" type="button" onClick={() => { setRegister(!register); setError(''); setPassword(''); }}>{register ? 'Back to sign in' : 'Create a demo attendee account'}</button>
+      </p>
+      {!register && <section className="demo-accounts" aria-label="Demo accounts">
+        <div className="demo-accounts-head">
+          <span className="demo-eyebrow">DEMO ACCOUNTS</span>
+          <span className="demo-pill">Demo only</span>
+        </div>
+        <p className="demo-accounts-note">Select a desk to fill synthetic credentials, then press Sign in.</p>
+        <div className="demo-desk-list">
+          {demoDesks.map(desk => (
+            <button
+              key={desk.role}
+              type="button"
+              className="demo-desk-row"
+              data-selected={email === desk.role + '@example.test'}
+              onClick={() => { setEmail(desk.role + '@example.test'); setPassword('PearlDemo!2026'); setError(''); }}
+            >
+              <span className="demo-desk-icon">{roles[desk.role].icon()}</span>
+              <span className="demo-desk-copy">
+                <strong>{desk.label}</strong>
+                <small>{desk.subtitle}</small>
+              </span>
+              <span className="demo-desk-action">Fill</span>
+            </button>
+          ))}
+        </div>
+      </section>}
     </div></section>
   </main>;
 }

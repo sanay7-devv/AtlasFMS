@@ -166,3 +166,9 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
   - Mobile bottom tab bar (`64px` + safe-area inset) with icons, short labels, and the marigold top-notch active indicator across all five roles.
   - Zero-dependency inline SVG icons in `client/icons.tsx` (₹0 budget, offline-safe, no new npm packages).
 - Added `ThemeToggleButton` and `Appearance` to the `SignIn` intro header so all 5 palettes and dark mode can be previewed before signing in.
+
+## 28 Dec 2026 — Split Sign-In card with peeking Patang & demo desks (`ui-redesign`)
+
+- Kept the two-column partition on `SignIn`, with concise feature pills on the left (`Atomic bookings`, `Mock QR coupons`, `Live gate check-in`) and the comic `Sign in` card on the right with `PatangMascot` peeking over the top-right corner, show/hide password eye toggle, full-width primary button with arrow icon, and structured **DEMO ACCOUNTS** desk cards (`Demo only` badge).
+- Kept real password auth intact: clicking a demo desk fills its synthetic `@example.test` credentials and requires pressing `Sign in` to call `/api/auth/login` (no passwordless bypass).
+- Renamed the attendee demo desk label to **Student** per candidate instruction. Note on pass purchase: real payments are prohibited by the ₹0 hackathon rule, so self-service registration immediately unlocks the full attendee/student workspace (mock wallet, coupons & entry pass) without collecting money.

@@ -309,3 +309,10 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 - `npm run lint`: **PASS**.
 - `npm test`: **PASS** (`18/18`, `2764.16 ms`).
 - **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (note: check mobile bottom-tab wrapping on `admin`'s 6 tabs at 375px during browser verification!).
+
+## 28 Dec 2026 — Split Sign-In redesign (`ui-redesign`)
+
+- `npm run build`: **PASS** (`dist/web/assets/index-BXBGPhxp.js` `417.61 kB` / `135.80 kB` gzip; CSS `43.58 kB` / `9.33 kB` gzip).
+- `npm run lint`: **PASS**.
+- `npm test`: **PASS** (`18/18`, `810.66 ms`).
+- **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local`. Note: `scripts/check-bookings.cjs` / `check-screens.cjs` previously opened `<details><summary>Demo account credentials</summary>`; update selectors if those tests click the old accordion.
