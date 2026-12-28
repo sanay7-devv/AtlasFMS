@@ -6,7 +6,7 @@ import { api, message, RequestError, type Fest } from './api';
 import { Appearance, ThemeToggleButton } from './AppearanceSettings';
 import { ATLAS_FULL_FORM, Brand } from './Brand';
 import { PatangMascot } from './Mascot';
-import { PageHeader, StatusBadge } from './ui';
+import { PageHeader } from './ui';
 import {
   ArrowRightIcon,
   BellIcon,
@@ -37,14 +37,15 @@ import { applyMode, applyTheme, readMode, readTheme } from './appearance';
 import { BookingCalendar, BookingRequests } from './Bookings';
 import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
 import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
-import { EventsCatalog, ShowGateCheckin } from './Events';
+import { EventsCatalog, EventProposals, ShowGateCheckin } from './Events';
 import { Landing } from './Landing';
 import { StudentHome } from './StudentHome';
+import { AdminAttendance, AdminAudit, AdminRooms, AdminSales } from './AdminPages';
 
 type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = { id: string; displayName: string; email: string; role: Role; festId: string; clubId: string | null; vendorId: string | null };
 type Person = { id: string; displayName: string; role: Role };
-type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'events' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings';
+type Page = 'home' | 'people' | 'venues' | 'requests' | 'proposals' | 'wallet' | 'events' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings' | 'admin-sales' | 'admin-attendance' | 'admin-audit' | 'admin-rooms';
 type NavigationItem = { page: Page; label: string; shortLabel?: string; icon: () => ReactNode };
 type WorkspaceAlert = { id: string; title: string; detail: string; tone: 'info' | 'warning' | 'success' | 'danger'; targetPage: string; createdAt: string };
 
@@ -75,6 +76,7 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
   organiser: [
     { page: 'venues', label: 'Venue calendar', shortLabel: 'Venues', icon: () => <CalendarIcon /> },
     { page: 'requests', label: 'My requests', shortLabel: 'Requests', icon: () => <InboxIcon /> },
+    { page: 'proposals', label: 'Event proposals', shortLabel: 'Proposals', icon: () => <TicketIcon /> },
   ],
   vendor: [
     { page: 'scan', label: 'Verify coupon', shortLabel: 'Scan', icon: () => <ScanIcon /> },
@@ -89,7 +91,12 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
   admin: [
     { page: 'venues', label: 'Venue calendar', shortLabel: 'Venues', icon: () => <CalendarIcon /> },
     { page: 'requests', label: 'Approvals', shortLabel: 'Approvals', icon: () => <InboxIcon /> },
+    { page: 'proposals', label: 'Event proposals', shortLabel: 'Proposals', icon: () => <TicketIcon /> },
+    { page: 'admin-sales', label: 'Sales', shortLabel: 'Sales', icon: () => <ReceiptIcon /> },
+    { page: 'admin-attendance', label: 'Attendance', shortLabel: 'Check-ins', icon: () => <ShieldCheckIcon /> },
+    { page: 'admin-rooms', label: 'Rooms & venues', shortLabel: 'Rooms', icon: () => <StoreIcon /> },
     { page: 'guests', label: 'Guests & logistics', shortLabel: 'Guests', icon: () => <GuestIcon /> },
+    { page: 'admin-audit', label: 'Audit log', shortLabel: 'Audit', icon: () => <HistoryIcon /> },
     { page: 'dashboard', label: 'Fest overview', shortLabel: 'Metrics', icon: () => <ChartIcon /> },
     { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
   ],
@@ -384,11 +391,16 @@ function Workspace({
       case 'comedy': return <ShowGateCheckin category="comedy"/>;
       case 'attendance': return <GateHistory/>;
       case 'dashboard': return <Dashboard onControlsChanged={() => setWorkspaceRetry(n => n + 1)}/>;
+      case 'admin-sales': return <AdminSales searchQuery={searchQuery}/>;
+      case 'admin-attendance': return <AdminAttendance searchQuery={searchQuery}/>;
+      case 'admin-audit': return <AdminAudit searchQuery={searchQuery}/>;
+      case 'admin-rooms': return <AdminRooms searchQuery={searchQuery}/>;
       case 'wallet': return <Wallet key={user.id + '-' + user.festId} userId={user.id} festId={user.festId}/>;
       case 'scan': return <VendorCoupons/>;
       case 'sales': return <VendorHistory/>;
       case 'venues': return fest ? <BookingCalendar fest={fest} admin={user.role === 'admin'}/> : festStatus;
       case 'requests': return <BookingRequests admin={user.role === 'admin'}/>;
+      case 'proposals': return fest ? <EventProposals fest={fest} admin={user.role === 'admin'}/> : festStatus;
       case 'settings':
         return (
           <div className="settings-grid">
@@ -429,8 +441,6 @@ function Workspace({
       </>;
     }
   }
-  const festStateTone = fest?.closed_at ? 'rejected' : fest?.entry_paused_at ? 'pending' : 'approved';
-  const festStateLabel = fest?.closed_at ? 'Closed' : fest?.entry_paused_at ? 'Entry paused' : 'Live';
   return <div className="workspace" data-compact-nav={navigation.length <= 6}>
     <aside className="sidebar">
       <div className="sidebar-brand"><Brand/></div>
@@ -464,10 +474,6 @@ function Workspace({
           <span className="nav-icon"><SettingsIcon /></span>
           <span className="nav-label">Settings</span>
         </button>
-        <div className="sidebar-fest-card">
-          <span className="sidebar-fest-name">{fest?.name ?? 'Fest workspace'}</span>
-          {fest && <StatusBadge tone={festStateTone}>{festStateLabel}</StatusBadge>}
-        </div>
       </div>
     </aside>
     <div className="main-area">

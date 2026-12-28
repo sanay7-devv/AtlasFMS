@@ -32,7 +32,7 @@ export function bookingRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(..
   const router=Router();
   router.get('/venues',authenticate,allow('admin','organiser'),async(_req,res)=>{
     const user=principal(res);
-    const venues=await pool.query('SELECT id,name,location,capacity,equipment FROM venues WHERE fest_id=$1 ORDER BY name',[user.festId]);
+    const venues=await pool.query('SELECT id,code,name,location,capacity,equipment FROM venues WHERE fest_id=$1 ORDER BY name',[user.festId]);
     const approved=await pool.query(`SELECT id,venue_id,starts_at,ends_at FROM booking_requests
       WHERE fest_id=$1 AND status='approved' ORDER BY starts_at`,[user.festId]);
     res.json({venues:venues.rows,approved:approved.rows});

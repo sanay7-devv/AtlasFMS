@@ -14,6 +14,8 @@ type PublicEvent = {
   title: string;
   category: 'event' | 'proshow' | 'comedy';
   venueName: string;
+  venueCode?: string | null;
+  isSample?: boolean;
   startsAt: string;
   endsAt: string;
   capacity: number;
@@ -215,6 +217,9 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
             <div className="landing-section-head">
               <p className="eyebrow">LIVE LINE-UP</p>
               <h2>Events &amp; shows</h2>
+              {events.some(e => e.isSample) && (
+                <p className="muted">Entries labelled <strong>Sample data</strong> are demo Pearl &apos;27 schedules and capacities, not official announcements.</p>
+              )}
             </div>
             <div className="panel table-wrap">
               <table className="numeric-table">
@@ -224,9 +229,9 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
                 <tbody>
                   {events.map(ev => (
                     <tr key={ev.id}>
-                      <td><strong>{ev.title}</strong></td>
+                      <td><strong>{ev.title}</strong>{ev.isSample && <span className="muted"> · Sample data</span>}</td>
                       <td>{categoryLabel[ev.category]}</td>
-                      <td>{ev.venueName}</td>
+                      <td>{ev.venueCode ? `[${ev.venueCode}] ` : ''}{ev.venueName}</td>
                       <td>{showInstant(ev.startsAt)}</td>
                       <td>{ev.outsiderFeePaise === 0 ? 'FREE' : rupees(ev.outsiderFeePaise)}</td>
                     </tr>
