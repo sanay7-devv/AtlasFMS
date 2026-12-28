@@ -21,8 +21,8 @@ export const demoUsers = (['attendee','organiser','vendor','gate','admin'] as co
   email: role + '@example.test', name: 'Demo ' + role,
 }));
 export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubject?: string; festDays?: number } = {}) {
-  const days = options.festDays ?? 3;
-  if (!Number.isInteger(days) || days < 3 || days > 30) throw new Error('Demo fest duration must be 3–30 whole days');
+  const days = options.festDays ?? 60;
+  if (!Number.isInteger(days) || days < 3 || days > 90) throw new Error('Demo fest duration must be 3–90 whole days');
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   await transaction(pool, async client => {
     await client.query('SELECT pg_advisory_xact_lock(78264212)');

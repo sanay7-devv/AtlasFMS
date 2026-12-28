@@ -167,3 +167,27 @@ Festival semantic tokens changed to the approved source palette; Professional an
 
 ## 27 Dec 2026 - Version 1 clean snapshot
 V1 is the present checkout, including UI migration steps 1-3, not a reconstruction of a nonexistent pre-redesign Git commit. Fresh comprehensive local regression: all 11 commands PASS; 17/17 units, 5/5 real PostgreSQL integration, 4/4 real Chrome suites, 36 role/theme combinations, 260 layout checks. Offline design build and 120 responsive checks PASS. Evidence local-verification-2026-12-27T11-38-27-356Z.log locally retained; required disclosure and failure summaries retained. No normal development DB reset. Current exact fonts, remaining UI migration, Google live/host/device/load checks remain unfinished. Candidate approved private V1 source publication to main and separate ui-redesign branch. Ignore rules exclude reference folders, ZIPs, pitch draft, raw review snapshot, env, logs, build output, dependencies and local config. Original local Git CLI credential helper failed; authenticated GitHub connector initial commit 3f48edf33a967ced879426a7d402c5cf8a062e74 is verified authored and committed by sanay7-devv. Stable source snapshot and branch refs are to be checked after publication.
+
+## 2026-12-27 — Stage 1: v0-to-Figma reference reconstruction (checkpoint, not complete)
+
+- Separate editable Figma file: https://www.figma.com/design/25YjszaivziIDPWKPkopm1
+- Video-reference page: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=10-2 (13 viewport states); source-draft page: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=3-2 (8 draft frames).
+- Foundations: light/dark palette (22 color variables), Baloo 2 / Nunito, editable button and panel components. Source: the locally supplied design_reference export; the v0 mock is a Next.js design reference, not part of the PERN submission.
+- Private preview returned Unauthorized; the user supplied a 203.5-second screen recording. Local file inspection succeeded after the attached video service and Library download failed. Observed dark landing, login, student dashboard, event list, pay/insufficient balance/QR waiting; light student profile, club home, room request fields/conflict, guest list and club profile placeholder.
+- Screen viewport dimensions were inferred from the recording and CSS (1280x550); all reconstructions are editable approximations, not certified pixel-perfect captures. Some native icon shapes and masked sample data differ from the source. No raw QR payload or password reproduced. Video QR is a deliberately nonfunctional illustration.
+- Remaining before Stage 1 approval: finish full-scroll editable source-defined screens and omitted routes/states, compare against further recordings or accessible preview, resolve admin/gate layouts (v0 admin is a placeholder and gate is not a separate completed v0 module), review with candidate, and obtain explicit design approval. Do not start production UI integration yet.
+- No React/Express/PostgreSQL implementation, schema, dependency, deployment, or visibility change made. Prior engineering gate remains unchanged.
+
+
+## 28 Dec 2026 — Extended fest window, admin close & crowd-control entry pause
+
+- **Why:** Original seeded demo fest ended `2026-12-26T00:00:00+05:30`, causing `409 FEST_CLOSED` (`"Mock wallet operations are available during the configured demo fest."`) during testing on `28 Dec 2026`.
+- **Changes:**
+  - Migration `db/migrations/006_fest_controls.sql`: added `closed_at timestamptz` and `entry_paused_at timestamptz` to `fests`; extended default demo fest (`00000000-0000-4000-8000-000000000001`) `ends_at` to `2027-02-28T00:00:00+05:30` without wiping existing data.
+  - `server/seed.ts`: default `festDays` changed from `3` to `60` (allowed range `3–90` days); matching assertions updated in `tests/integration/hardening.test.ts`.
+  - `server/app.ts` (`GET /api/workspace`): returns `closed_at` and `entry_paused_at` on `fest`.
+  - `server/wallet.ts` (`festWindow`): enforces `closed_at IS NULL` in addition to `[starts_at, ends_at)`.
+  - `server/attendance.ts`: added `POST /api/admin/fest-controls` (admin-only, transactional, audited via `audit_events`) and returned `controls` from `GET /api/admin/dashboard`; `window()` enforces `closed_at IS NULL`; `/gate/verify` and `/gate/checkin` enforce `closed_at IS NULL` (all passes) and `entry_paused_at IS NULL` (attendee passes only, returning `409 ENTRY_PAUSED`, leaving guest passes unaffected).
+  - `client/api.ts`, `client/Bookings.tsx`, `client/Attendance.tsx`, `client/attendance.css`, `client/main.tsx`: added **Fest & crowd controls** panel in Admin `Fest overview`, workspace-wide and gate-screen alert banners, IST today default & `Day` `<select>` dropdown when `days.length > 7`.
+- **Incident observed & resolved:** After editing `server/` while `dev:api` (`--watch`) was running and *before* `npm run db:migrate` completed, requests returned `503 UNAVAILABLE` (`"Service unavailable. Please retry."`) because `closed_at` / `entry_paused_at` did not yet exist in PostgreSQL. Applying `npm run db:migrate` resolved it immediately; verified live `GET /api/workspace` (`200`), `GET /api/wallet` (`200`), and `POST /api/auth/login` (`200`).
+- **Verification:** `npm run build` (typecheck + Vite + server tsc), `npm run lint`, `npm test` (17/17), and `npm run db:migrate` all passed (exit `0`). Integration test suite (`npm run test:integration`) and full `npm run verify:local` remain to be rerun after these changes.

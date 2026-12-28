@@ -163,7 +163,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
 
   app.get('/api/workspace', authenticate, async (_req,res) => {
     const user = principal(res);
-    const fest = await pool.query('SELECT id,name,starts_at,ends_at FROM fests WHERE id=$1',[user.festId]);
+    const fest = await pool.query('SELECT id,name,starts_at,ends_at,closed_at,entry_paused_at FROM fests WHERE id=$1',[user.festId]);
     res.json({ fest: fest.rows[0], role: user.role });
   });
   app.get('/api/clubs/:id', authenticate, allow('admin','organiser'), async (req,res) => {

@@ -55,7 +55,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   }
   return <main className="sign-in">
     <section className="intro">
-      <Brand/>
+      <Brand showFullForm/>
       <div className="intro-message"><PatangMascot className="intro-mascot" size={144}/><p className="eyebrow">CAMPUS FEST OPERATIONS</p><h1>Make the fest<br/>work together.</h1><p>One workspace for the people who attend, organise and run the fest.</p></div>
     </section>
     <section className="form-area"><div className="form-card">
@@ -119,9 +119,9 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
     switch (page) {
       case 'pass': return <AttendeePass/>;
       case 'guests': return fest ? <GuestAdmin fest={fest}/> : festStatus;
-      case 'gate': return <GateCheckin/>;
+      case 'gate': return <GateCheckin entryPaused={Boolean(fest?.entry_paused_at)} festClosed={Boolean(fest?.closed_at)}/>;
       case 'attendance': return <GateHistory/>;
-      case 'dashboard': return <Dashboard/>;
+      case 'dashboard': return <Dashboard onControlsChanged={() => setWorkspaceRetry(n => n + 1)}/>;
       case 'wallet': return <Wallet key={user.id+'-'+user.festId} userId={user.id} festId={user.festId}/>;
       case 'scan': return <VendorCoupons/>;
       case 'sales': return <VendorHistory/>;
@@ -144,7 +144,7 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
   }
   return <div className="workspace" data-compact-nav={navigation.length <= 3}>
     <header className="workspace-header">
-      <Brand/>
+      <Brand showFullForm/>
       <div className="workspace-context"><strong>{fest?.name ?? 'Fest workspace'}</strong><small>{navigation.find(item => item.page === page)?.label}</small></div>
       <div className="account"><strong>{user.displayName}</strong><small>{roles[user.role].name}</small></div>
       <div className="account-actions"><Appearance/><button className="secondary" onClick={() => void signOut()} disabled={busy}>Sign out</button></div>
@@ -153,6 +153,8 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
       {navigation.map(item => <button key={item.page} aria-current={page === item.page ? 'page' : undefined} className={page === item.page ? 'selected' : ''} onClick={() => navigate(item.page)}>{item.label}</button>)}
     </nav></aside>
     <div className="main-area"><main className="content">
+      {fest?.closed_at && <p className="error" role="status">The fest window is closed by the administrator. Wallet top-ups, new coupons, and new passes are paused.</p>}
+      {!fest?.closed_at && fest?.entry_paused_at && <p className="error" role="status">Attendee gate entry is currently paused by the administrator due to crowd control.</p>}
       {workspaceError && <div className="error" role="alert"><p>{workspaceError}</p><button className="secondary" onClick={() => setWorkspaceRetry(n => n+1)}>Retry workspace</button></div>}
       {error && <p className="error" role="alert">{error}</p>}
       {renderPage()}

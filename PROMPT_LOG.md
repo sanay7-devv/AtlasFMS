@@ -149,3 +149,17 @@ Verification completed: local-verification-2026-12-27T10-23-02-522Z.log (all 11 
 
 ## 27 Dec 2026 - Version 1 publishing request
 Candidate requested pushing current Version 1 to AtlasFMS, maintaining documentation and Git ignore, excluding design references, Toon Mela archive, PITCH.md and inappropriate/private artifacts; create a separate branch for substantial UI changes. Codex inspected current source and status, ran fresh comprehensive real DB/browser and offline preview verification, audited an explicit source allowlist for secrets, added branching/hygiene docs, and used authenticated GitHub connector after CLI credential-helper failure. Required AI disclosure stays included; final Git ref and commit checks follow.
+
+## 2026-12-27 — Stage 1 design-only handoff
+
+Candidate requested opening the v0 design, comparing the exported design_reference source, reproducing the UI in editable Figma, and only later implementing their approved Figma edits while preserving ATLAS backend/database consistency. Candidate supplied the private preview URL and a recording; direct preview authentication was blocked, while local recording inspection succeeded.
+
+Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkopm1), with 8 source-based draft frames and 13 video-matched viewports. Candidate asked to continue in a new chat. Stage 1 remains in progress; next action is completing full-page edits and omitted source screens, then obtaining design approval. No production code or database alterations, commits, or deployments during this design-only checkpoint.
+
+
+## 28 Dec 2026 — Fest expiry explanation, February extension & crowd controls
+
+- Candidate asked why `"Mock wallet operations are available during the configured demo fest."` appeared; explained `server/wallet.ts` `festWindow` check against `2026-12-23`–`2026-12-26` seeded window on `2026-12-28`.
+- Candidate requested: extend fest through February for hackathon submission, add admin control to close the fest window, add admin control to pause attendee entry for crowd control, and make status visible in the UI.
+- Implemented migration `006_fest_controls.sql`, `seed.ts` 60-day default (`3–90`), `POST /api/admin/fest-controls`, server enforcement in `wallet.ts`/`attendance.ts`, Admin **Fest & crowd controls** panel, workspace/gate banners, and `BookingCalendar` dropdown for >7-day fests. Verified build, lint, 17/17 unit tests, migration, and live API smoke.
+- Candidate shared screenshot showing `Service unavailable. Please retry.` (transient `503` while `dev:api --watch` queried new columns before `006_fest_controls.sql` was migrated) and requested proper documentation updates. Confirmed DB migration and live API `200` responses; updated `IMPLEMENTATION_STATUS.md`, `DECISIONS.md`, `TESTING.md`, and `PROMPT_LOG.md`.

@@ -1,7 +1,7 @@
 import { StatusBadge } from './ui';
 import { useEffect,useState,useRef,type FormEvent } from 'react';
 import { api,message,type Fest } from './api';
-import { daysOfFest,istInstant,overlaps,showDay,showInstant } from './booking-time';
+import { daysOfFest,istDay,istInstant,overlaps,showDay,showInstant } from './booking-time';
 import './bookings.css';
 
 type Venue={id:string;name:string;location:string;capacity:number;equipment:string[]};
@@ -28,7 +28,9 @@ function BookingRows({rows,selected,onSelect}:{rows:Booking[];selected?:string;o
 export function BookingCalendar({fest,admin=false}:{fest:Fest;admin?:boolean}){
   const [data,setData]=useState<VenueData|null>(null);
   const [venueId,setVenueId]=useState('');
-  const [day,setDay]=useState(daysOfFest(fest.starts_at,fest.ends_at)[0]??'');
+  const days=daysOfFest(fest.starts_at,fest.ends_at);
+  const today=istDay(new Date());
+  const [day,setDay]=useState(days.includes(today)?today:(days[0]??''));
   const [start,setStart]=useState('09:00'),[end,setEnd]=useState('10:30');
   const [purpose,setPurpose]=useState(''),[count,setCount]=useState(''),[requirements,setRequirements]=useState('');
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
@@ -44,7 +46,6 @@ export function BookingCalendar({fest,admin=false}:{fest:Fest;admin?:boolean}){
   useEffect(()=>{void refresh();},[]);
   const venue=data?.venues.find(v=>v.id===venueId);
   const approved=data?.approved.filter(v=>v.venue_id===venueId)??[];
-  const days=daysOfFest(fest.starts_at,fest.ends_at);
   function slot(from:string,to:string){
     if(!day||!from||!to)return {blocked:true,conflict:false};
     const a=istInstant(day,from),b=istInstant(day,to);
@@ -73,7 +74,8 @@ export function BookingCalendar({fest,admin=false}:{fest:Fest;admin?:boolean}){
       <section className="panel booking-panel">
         <label>Venue<select value={venueId} onChange={e=>{setVenueId(e.target.value);setNotice('');}}>{data.venues.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
         <div className="venue-facts"><strong>{venue.location}</strong><span>{venue.capacity} people · {venue.equipment.join(', ')||'No listed equipment'}</span></div>
-        <div className="booking-days" role="group" aria-label="Day">{days.map(d=><button key={d} className="secondary" aria-pressed={d===day} onClick={()=>{setDay(d);setNotice('');}}>{showDay(d)}</button>)}</div>
+        {days.length>7?<label>Day<select value={day} onChange={e=>{setDay(e.target.value);setNotice('');}}>{days.map(d=><option key={d} value={d}>{showDay(d)}</option>)}</select></label>
+        :<div className="booking-days" role="group" aria-label="Day">{days.map(d=><button key={d} className="secondary" aria-pressed={d===day} onClick={()=>{setDay(d);setNotice('');}}>{showDay(d)}</button>)}</div>}
         <div className="booking-slots" role="group" aria-label="Available time slots">{ranges.map(([a,b])=>{
           const state=slot(a,b),chosen=start===a&&end===b;
           return <button key={a} className="secondary booking-slot" disabled={state.blocked||state.conflict} aria-pressed={chosen&&!state.blocked&&!state.conflict} onClick={()=>{setStart(a);setEnd(b);setNotice('');}}><strong>{a}–{b}</strong><small>{state.blocked?'Outside fest':state.conflict?'Booked':chosen?'Selected':'Available'}</small></button>;
