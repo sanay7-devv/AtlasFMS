@@ -121,6 +121,15 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     } catch (err) { setError(message(err)); }
     finally { setBusy(false); }
   }
+const workspaceSummaries: { role: Role; title: string; subtitle: string }[] = [
+  { role: 'attendee', title: 'Student workspace', subtitle: 'Free fest events, mock wallet, and show passes.' },
+  { role: 'outsider', title: 'Attendee workspace', subtitle: 'Buy paid event & show passes with direct QR entry.' },
+  { role: 'organiser', title: 'Club workspace', subtitle: 'Check venue slots and submit booking requests.' },
+  { role: 'vendor', title: 'Vendor workspace', subtitle: 'Scan coupons, confirm redemption and track sales.' },
+  { role: 'gate', title: 'Gate workspace', subtitle: 'Verify main gate, proshow, and comedy QR passes.' },
+  { role: 'admin', title: 'Admin workspace', subtitle: 'Approve requests, manage guests and fest controls.' },
+];
+
   return <div className="sign-in-page">
     <header className="sign-in-topbar">
       <Brand/>
@@ -129,15 +138,21 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     <main className="sign-in">
       <section className="intro">
         <div className="intro-message">
-          <p className="eyebrow">CAMPUS FEST OPERATIONS</p>
-          <h1>Make the fest<br/>work together.</h1>
+          <p className="eyebrow">WELCOME BACK</p>
+          <h1>One account, one desk.</h1>
           <p className="intro-full-form">{ATLAS_FULL_FORM}</p>
-          <p>One calm workspace for students, clubs, stalls, gates and the fest desk — powered by live PostgreSQL rules.</p>
-          <div className="intro-highlights" aria-label="Highlights">
-            <span className="intro-pill">Atomic bookings</span>
-            <span className="intro-pill">Mock QR coupons</span>
-            <span className="intro-pill">Live gate check-in</span>
-          </div>
+          <p>ATLAS shows each person the workspace their account belongs to: students register free for events, outsiders buy passes with direct QR entry, clubs book venues, vendors scan coupons, gates check passes, and admins run the fest.</p>
+          <ul className="workspace-summary-list" aria-label="Workspaces">
+            {workspaceSummaries.map(ws => (
+              <li key={ws.role} className="workspace-summary-item">
+                <span className="workspace-summary-icon">{roles[ws.role].icon()}</span>
+                <span className="workspace-summary-copy">
+                  <strong>{ws.title}</strong>
+                  <small>{ws.subtitle}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
       <section className="form-area"><div className="form-card signin-card">
