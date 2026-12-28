@@ -316,3 +316,11 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 - `npm run lint`: **PASS**.
 - `npm test`: **PASS** (`18/18`, `810.66 ms`).
 - **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local`. Note: `scripts/check-bookings.cjs` / `check-screens.cjs` previously opened `<details><summary>Demo account credentials</summary>`; update selectors if those tests click the old accordion.
+
+## 28 Dec 2026 — Student/Outsider roles, Events & Proshow/Comedy checkers (`ui-redesign`)
+
+- `npm run build`: **PASS** (`dist/web/assets/index-BvZ_r3wD.js` `427.57 kB` / `138.02 kB` gzip; CSS `45.20 kB` / `9.57 kB` gzip).
+- `npm run lint`: **PASS**.
+- `npm test`: **PASS** (`18/18`, `1080.43 ms`).
+- `npm run db:migrate`: **PASS** (`Migrations complete` on local PostgreSQL).
+- **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (also add dedicated concurrent seat-cap & cross-category `show-verify` integration tests before merging into `main`).

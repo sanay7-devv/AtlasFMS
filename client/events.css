@@ -1,0 +1,55 @@
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+.event-ticket {
+  --stub-w: 4.5rem;
+}
+.event-ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.event-category-pill {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.event-price {
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.event-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+.event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.event-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+@media (max-width: 480px) {
+  .events-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .event-ticket {
+    --stub-w: 3.75rem;
+  }
+}

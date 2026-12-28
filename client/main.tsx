@@ -30,18 +30,20 @@ import { applyMode, applyTheme, readMode, readTheme } from './appearance';
 import { BookingCalendar, BookingRequests } from './Bookings';
 import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
 import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
+import { EventsCatalog, ShowGateCheckin } from './Events';
 
-type Role = 'attendee' | 'organiser' | 'vendor' | 'gate' | 'admin';
+type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = { id: string; displayName: string; email: string; role: Role; festId: string; clubId: string | null; vendorId: string | null };
 type Person = { id: string; displayName: string; role: Role };
-type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'attendance' | 'dashboard';
+type Page = 'home' | 'people' | 'venues' | 'requests' | 'wallet' | 'events' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard';
 type NavigationItem = { page: Page; label: string; shortLabel?: string; icon: () => ReactNode };
 
 const roles: Record<Role, { name: string; description: string; icon: () => ReactNode }> = {
-  attendee: { name: 'Attendee', description: 'Your fest experience starts here.', icon: () => <UserIcon /> },
+  attendee: { name: 'Student', description: 'Free fest event registrations, mock wallet, and show passes.', icon: () => <UserIcon /> },
+  outsider: { name: 'Attendee (Outsider)', description: 'Paid event & show passes with direct QR entry and mock wallet.', icon: () => <TicketIcon /> },
   organiser: { name: 'Club organiser', description: "Coordinate your club's events and spaces.", icon: () => <CalendarIcon /> },
   vendor: { name: 'Vendor', description: 'Manage the stall assigned to your account.', icon: () => <StoreIcon /> },
-  gate: { name: 'Gate staff', description: 'Manage authorised entry to the fest.', icon: () => <ShieldCheckIcon /> },
+  gate: { name: 'Gate staff', description: 'Manage main gate, proshow, and comedy entry verification.', icon: () => <ShieldCheckIcon /> },
   admin: { name: 'Fest administrator', description: "Manage the fest's operational workflows.", icon: () => <ChartIcon /> },
 };
 
@@ -50,8 +52,15 @@ const overview: NavigationItem = { page: 'home', label: 'Overview', shortLabel: 
 const roleNavigation: Record<Role, NavigationItem[]> = {
   attendee: [
     overview,
+    { page: 'events', label: 'Events & shows', shortLabel: 'Events', icon: () => <TicketIcon /> },
     { page: 'wallet', label: 'Wallet', shortLabel: 'Wallet', icon: () => <WalletIcon /> },
-    { page: 'pass', label: 'My entry pass', shortLabel: 'Pass', icon: () => <TicketIcon /> },
+    { page: 'pass', label: 'My entry pass', shortLabel: 'Pass', icon: () => <ShieldCheckIcon /> },
+  ],
+  outsider: [
+    overview,
+    { page: 'events', label: 'Events & shows', shortLabel: 'Events', icon: () => <TicketIcon /> },
+    { page: 'wallet', label: 'Wallet', shortLabel: 'Wallet', icon: () => <WalletIcon /> },
+    { page: 'pass', label: 'My entry pass', shortLabel: 'Pass', icon: () => <ShieldCheckIcon /> },
   ],
   organiser: [
     overview,
@@ -65,7 +74,9 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
   ],
   gate: [
     overview,
-    { page: 'gate', label: 'Verify entry pass', shortLabel: 'Scan', icon: () => <ScanIcon /> },
+    { page: 'gate', label: 'Verify entry pass', shortLabel: 'Main', icon: () => <ScanIcon /> },
+    { page: 'proshow', label: 'Proshow entry', shortLabel: 'Proshow', icon: () => <TicketIcon /> },
+    { page: 'comedy', label: 'Comedy entry', shortLabel: 'Comedy', icon: () => <TicketIcon /> },
     { page: 'attendance', label: 'Attendance history', shortLabel: 'History', icon: () => <HistoryIcon /> },
   ],
   admin: [
@@ -77,7 +88,7 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
   ],
 };
-const defaultPage: Record<Role, Page> = { attendee: 'wallet', organiser: 'venues', vendor: 'scan', gate: 'gate', admin: 'requests' };
+const defaultPage: Record<Role, Page> = { attendee: 'wallet', outsider: 'events', organiser: 'venues', vendor: 'scan', gate: 'gate', admin: 'requests' };
 const festTime = (value: string) => new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata',
 }).format(new Date(value));
@@ -92,6 +103,7 @@ const demoDesks: { role: Role; label: string; subtitle: string }[] = [
 
 function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [register, setRegister] = useState(false);
+  const [accountType, setAccountType] = useState<'student' | 'outsider'>('student');
   const [google, setGoogle] = useState(false);
   const [googleNotice, setGoogleNotice] = useState('');
   const [email, setEmail] = useState('');
@@ -104,7 +116,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      await api(register ? '/auth/register' : '/auth/login', register ? { email, password, displayName: name } : { email, password });
+      await api(register ? '/auth/register' : '/auth/login', register ? { email, password, displayName: name, accountType } : { email, password });
       await onSignedIn();
     } catch (err) { setError(message(err)); }
     finally { setBusy(false); }
@@ -133,7 +145,13 @@ function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
         <h2>{register ? 'Create a student account' : 'Sign in'}</h2>
         <p className="muted">{register ? 'Use a fictional name and @example.test email to unlock your attendee workspace.' : 'Students, clubs, vendors and the fest team sign in here.'}</p>
         <form onSubmit={submit}>
-          {register && <label>Display name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" placeholder="Demo alias"/></label>}
+          {register && <>
+          <div className="booking-days" role="group" aria-label="Account type">
+            <button type="button" className="secondary" aria-pressed={accountType === 'student'} onClick={() => setAccountType('student')}>Student (free events)</button>
+            <button type="button" className="secondary" aria-pressed={accountType === 'outsider'} onClick={() => setAccountType('outsider')}>Outsider / Visitor (paid passes)</button>
+          </div>
+          <label>Display name<input required maxLength={80} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname" placeholder="Demo alias"/></label>
+        </>}
           <label>Demo email<input type="email" required value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" placeholder="attendee@example.test"/></label>
           <label>Password
             <span className="password-field">
@@ -244,8 +262,11 @@ function Workspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<v
     const festStatus = <p role="status">{workspaceError ? 'Fest information unavailable. Retry workspace.' : 'Loading fest information.'}</p>;
     switch (page) {
       case 'pass': return <AttendeePass/>;
+      case 'events': return <EventsCatalog isOutsider={user.role === 'outsider'}/>;
       case 'guests': return fest ? <GuestAdmin fest={fest}/> : festStatus;
       case 'gate': return <GateCheckin entryPaused={Boolean(fest?.entry_paused_at)} festClosed={Boolean(fest?.closed_at)}/>;
+      case 'proshow': return <ShowGateCheckin category="proshow"/>;
+      case 'comedy': return <ShowGateCheckin category="comedy"/>;
       case 'attendance': return <GateHistory/>;
       case 'dashboard': return <Dashboard onControlsChanged={() => setWorkspaceRetry(n => n + 1)}/>;
       case 'wallet': return <Wallet key={user.id + '-' + user.festId} userId={user.id} festId={user.festId}/>;

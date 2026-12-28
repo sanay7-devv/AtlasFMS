@@ -184,3 +184,8 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - User supplied 3 reference screenshots for the Sign-In page and asked to keep the split partition, drop the verbose workspace list in screenshot 3, label the attendee demo login as Student, and adapt creatively.
 - Implemented in `client/icons.tsx`, `client/main.tsx`, and `client/styles.css`; kept real `/api/auth/login` verification (fill-only demo desks). Verified build, lint, and 18/18 unit tests.
+
+## 28 Dec 2026 — Separate Student/Outsider roles, Event/Show passes & Proshow/Comedy checkers
+
+- User defined Student (free fest events, paid proshow/comedy) vs Outsider/Attendee (pays event & show fees, QR ready for direct entry) and requested Proshow entry & Comedy entry QR checkers for Gate staff.
+- Implemented migration `007_events_and_show_passes.sql` (applied live), `server/events.ts`, `POS1:` encrypted tokens, role/ledger updates, `client/Events.tsx`, and Gate staff checkers. Verified build, lint, 18/18 unit tests, and live migration.

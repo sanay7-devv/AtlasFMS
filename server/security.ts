@@ -35,7 +35,7 @@ export function readCookie(header: string | undefined, name: string): string | u
 export function correctOrigin(origin: string | undefined, allowed: string): boolean {
   return origin === allowed;
 }
-export type Role = 'attendee' | 'organiser' | 'vendor' | 'gate' | 'admin';
+export type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 export type Membership = { role: Role; clubId: string | null; vendorId: string | null };
 export function canAccessScope(m: Membership, type: 'club' | 'vendor', id: string): boolean {
   return m.role === 'admin' || (type === 'club' ?

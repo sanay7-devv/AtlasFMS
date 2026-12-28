@@ -1,10 +1,11 @@
 import { createCipheriv,createDecipheriv,createHmac,randomBytes } from 'node:crypto';
 import { constantEqual,hashToken,randomToken } from './security.ts';
-export type EntryKind='pass'|'invite';
-const prefixes:Record<EntryKind,string>={pass:'POP1:',invite:'POI1:'};
+export type EntryKind='pass'|'invite'|'show';
+const prefixes:Record<EntryKind,string>={pass:'POP1:',invite:'POI1:',show:'POS1:'};
 export const passPattern=/^POP1:[A-Za-z0-9_-]{43}$/;
 export const invitePattern=/^POI1:[A-Za-z0-9_-]{43}$/;
-const pattern=(kind:EntryKind)=>kind==='pass'?passPattern:invitePattern;
+export const showPassPattern=/^POS1:[A-Za-z0-9_-]{43}$/;
+const pattern=(kind:EntryKind)=>kind==='pass'?passPattern:kind==='invite'?invitePattern:showPassPattern;
 export const newEntryCode=(kind:EntryKind)=>prefixes[kind]+randomToken();
 const derived=(key:Buffer,kind:EntryKind)=>createHmac('sha256',key).update('pearlops:entry:'+kind+':v1').digest();
 const aad=(id:string,kind:EntryKind)=>Buffer.from('pearlops:'+kind+':v1:'+id);

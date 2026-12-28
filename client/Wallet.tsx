@@ -8,7 +8,7 @@ import { QRScanner } from './QRScanner';
 import './wallet.css';
 
 type Coupon={id:string;vendor_id:string;vendor_name:string;amount_paise:number;expires_at:string;status:'active'|'expired'|'redeemed';created_at:string};
-type WalletData={balancePaise:number;vendors:{id:string;name:string}[];entries:{id:string;kind:'topup'|'coupon_issued';amount_paise:number;balance_after_paise:number;created_at:string}[];coupons:Coupon[]};
+type WalletData={balancePaise:number;vendors:{id:string;name:string}[];entries:{id:string;kind:'topup'|'coupon_issued'|'event_pass';amount_paise:number;balance_after_paise:number;created_at:string}[];coupons:Coupon[]};
 type Pending={kind:'topup'|'issue';requestId:string;amountPaise:number;vendorId?:string};
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function recover(slot:string):{operation:Pending|null;blocked:boolean}{
@@ -117,7 +117,7 @@ export function Wallet({userId,festId}:{userId:string;festId:string}){
               </TicketStub>)}</div>}
           </section>
           <section className="panel wallet-section"><h2>Wallet activity</h2>{!data.entries.length?<EmptyState mascot="patang" title="No activity yet" description="Top-ups and issued coupons will appear here in chronological order."/>:
-            data.entries.map(e=><article className="coupon-row" key={e.id}><div><strong>{e.kind==='topup'?'Mock top-up':'Coupon issued'}</strong><small>{showInstant(e.created_at)} IST</small></div><div className="wallet-amount"><strong className={e.kind==='topup'?'amount-credit text-money':'amount-debit text-money'}>{e.kind==='topup'?'+':'−'}{rupees(e.amount_paise)}</strong><small>Balance {rupees(e.balance_after_paise)}</small></div></article>)}
+            data.entries.map(e=><article className="coupon-row" key={e.id}><div><strong>{e.kind==='topup'?'Mock top-up':e.kind==='event_pass'?'Event / show pass':'Coupon issued'}</strong><small>{showInstant(e.created_at)} IST</small></div><div className="wallet-amount"><strong className={e.kind==='topup'?'amount-credit text-money':'amount-debit text-money'}>{e.kind==='topup'?'+':'−'}{rupees(e.amount_paise)}</strong><small>Balance {rupees(e.balance_after_paise)}</small></div></article>)}
           </section>
         </div>
         <div className="wallet-stack">

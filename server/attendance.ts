@@ -86,7 +86,7 @@ export function attendanceRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:
     const {pass_id,token_hash,token_encrypted,expired:_,...details}=g;void _;
     res.json({...details,code:decryptEntryCode(token_encrypted,pass_id,'pass',key!,token_hash)});
   });
-  router.post('/entry/pass',authenticate,allow('attendee'),ready,async(req,res)=>{
+  router.post('/entry/pass',authenticate,allow('attendee','outsider'),ready,async(req,res)=>{
     parse(z.object({}).strict(),req.body);const u=principal(res);
     const result=await transaction(pool,async db=>{
       await db.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');

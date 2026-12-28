@@ -13,6 +13,7 @@ import { ApiError, forbidden, principal, parse, type Principal } from './http.ts
 import { bookingRoutes } from './bookings.ts';
 import { walletRoutes } from './wallet.ts';
 import { attendanceRoutes } from './attendance.ts';
+import { eventRoutes } from './events.ts';
 
 const accountColumns = `u.id, u.display_name AS "displayName", u.email, m.fest_id AS "festId",
   m.role, m.club_id AS "clubId", m.vendor_id AS "vendorId"`;
@@ -20,7 +21,10 @@ const accountJoin = 'JOIN role_memberships m ON m.user_id=u.id';
 const email = z.string().trim().toLowerCase().refine(isSyntheticEmail, 'Use a fictional @example.test email');
 const password = z.string().min(12).max(128);
 const loginInput = z.object({ email, password }).strict();
-const registerInput = loginInput.extend({ displayName: z.string().trim().min(1).max(80) }).strict();
+const registerInput = loginInput.extend({
+  displayName: z.string().trim().min(1).max(80),
+  accountType: z.enum(['student', 'outsider']).optional(),
+}).strict();
 const uuid = z.string().uuid();
 const SESSION = 'pearl_session';
 const OAUTH = 'pearl_oauth';
@@ -87,7 +91,8 @@ export async function createApp(pool: pg.Pool, config: Config) {
       await transaction(pool, async client => {
         await client.query('INSERT INTO users(id,email,display_name) VALUES($1,$2,$3)',[id,input.email,input.displayName]);
         await client.query("INSERT INTO identities(user_id,provider,subject,password_hash) VALUES($1,'password',$2,$3)",[id,input.email,encoded]);
-        await client.query("INSERT INTO role_memberships(user_id,fest_id,role) VALUES($1,$2,'attendee')",[id,FEST]);
+        const role = input.accountType === 'outsider' ? 'outsider' : 'attendee';
+        await client.query("INSERT INTO role_memberships(user_id,fest_id,role) VALUES($1,$2,$3)",[id,FEST,role]);
         await client.query("INSERT INTO audit_events(fest_id,actor_id,action,entity_type,entity_id) VALUES($1,$2,'register','user',$2)",[FEST,id]);
       });
     } catch (error) {
@@ -188,6 +193,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api',bookingRoutes(pool,authenticate,allow));
   app.use('/api',walletRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',attendanceRoutes(pool,authenticate,allow,config.couponKey));
+  app.use('/api',eventRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api', (_req,res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
   app.use((error: unknown,_req: Request,res: Response,_next: NextFunction) => {
     if (error instanceof ApiError) { res.status(error.status).json({ error: { code: error.code, message: error.message } }); return; }

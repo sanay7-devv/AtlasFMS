@@ -51,13 +51,13 @@ async function redemption(db:pg.Pool|pg.PoolClient,id:string){
   return (await db.query<Receipt>('SELECT coupon_id,amount_paise,redeemed_at,request_id,redeemed_by FROM coupon_redemptions WHERE coupon_id=$1',[id])).rows[0];
 }
 const receipt=(r:Receipt)=>({couponId:r.coupon_id,amountPaise:r.amount_paise,redeemedAt:r.redeemed_at});
-export function walletRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(...roles:('attendee'|'vendor')[])=>RequestHandler,key:Buffer|null){
+export function walletRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(...roles:('attendee'|'outsider'|'vendor')[])=>RequestHandler,key:Buffer|null){
   const router=Router();
   const serviceReady:RequestHandler=(_req,_res,next)=>{
     if(!key)return next(new ApiError(503,'WALLET_DISABLED','Demo coupon key is not configured.'));
     next();
   };
-  router.get('/wallet',authenticate,allow('attendee'),serviceReady,async(_req,res)=>{
+  router.get('/wallet',authenticate,allow('attendee','outsider'),serviceReady,async(_req,res)=>{
     const u=principal(res);
     const result=await transaction(pool,async db=>{
       await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
@@ -74,7 +74,7 @@ export function walletRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(...
     });
     res.json(result);
   });
-  router.post('/wallet/topup',authenticate,allow('attendee'),serviceReady,async(req,res)=>{
+  router.post('/wallet/topup',authenticate,allow('attendee','outsider'),serviceReady,async(req,res)=>{
     const input=parse(topupInput,req.body),u=principal(res);
     const output=await transaction(pool,async db=>{
       const balance=await lockWallet(db,u);
@@ -95,7 +95,7 @@ export function walletRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(...
     });
     res.status(output.replayed?200:201).json(output);
   });
-  router.post('/wallet/coupons',authenticate,allow('attendee'),serviceReady,async(req,res)=>{
+  router.post('/wallet/coupons',authenticate,allow('attendee','outsider'),serviceReady,async(req,res)=>{
     const input=parse(issueInput,req.body),u=principal(res);
     const output=await transaction(pool,async db=>{
       const balance=await lockWallet(db,u);
@@ -119,7 +119,7 @@ export function walletRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(...
     });
     res.status(output.replayed?200:201).json(output);
   });
-  router.get('/wallet/coupons/:id/code',authenticate,allow('attendee'),serviceReady,async(req,res)=>{
+  router.get('/wallet/coupons/:id/code',authenticate,allow('attendee','outsider'),serviceReady,async(req,res)=>{
     const id=parse(uuid,req.params.id),u=principal(res);
     const result=(await pool.query<{token_encrypted:string;token_hash:string;expired:boolean;redeemed:boolean}>(
       `SELECT c.token_encrypted,c.token_hash,c.expires_at<=clock_timestamp() AS expired,
