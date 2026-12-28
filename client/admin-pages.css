@@ -1,0 +1,85 @@
+.admin-page {
+  display: grid;
+  gap: 20px;
+}
+.admin-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+}
+.admin-updated {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.audit-code {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.admin-rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+.admin-room-card {
+  display: grid;
+  gap: 14px;
+  border: 2px solid var(--stroke);
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 0 var(--stroke);
+}
+.admin-room-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.admin-room-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+}
+.admin-room-meta {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 2px dashed var(--border);
+}
+.admin-room-meta div {
+  display: grid;
+  gap: 4px;
+}
+.admin-room-meta dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.admin-room-meta dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.admin-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.admin-equip-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1.5px solid var(--stroke);
+  border-radius: 999px;
+  background: var(--mustard-soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}

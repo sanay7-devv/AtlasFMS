@@ -519,23 +519,8 @@ input:disabled, textarea:disabled, select:disabled {
 }
 .sidebar-footer {
   flex: none;
-  padding: 12px 14px;
+  padding: 12px 14px 14px;
   border-top: 1px solid var(--border);
-}
-.sidebar-fest-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-.sidebar-fest-name {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .main-area { min-width: 0; display: flex; flex-direction: column; }
 .workspace-header {
