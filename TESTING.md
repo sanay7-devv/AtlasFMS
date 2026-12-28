@@ -324,3 +324,10 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 - `npm test`: **PASS** (`18/18`, `1080.43 ms`).
 - `npm run db:migrate`: **PASS** (`Migrations complete` on local PostgreSQL).
 - **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (also add dedicated concurrent seat-cap & cross-category `show-verify` integration tests before merging into `main`).
+
+## 28 Dec 2026 — Pre-sign-in Landing page & coupon styles (`ui-redesign`)
+
+- `npm run build`: **PASS** (`dist/web/assets/index-B-Zjl8_P.js` `435.72 kB` / `140.04 kB` gzip; CSS `49.27 kB` / `10.19 kB` gzip).
+- `npm run lint`: **PASS**.
+- `npm test`: **PASS** (`18/18`, `2589.57 ms`).
+- **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (note: browser scripts expect Sign-In directly at `/` unless updated to click `Sign in` on the new Landing page first).

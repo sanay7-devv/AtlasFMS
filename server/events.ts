@@ -37,6 +37,36 @@ export function eventRoutes(
   const ready: RequestHandler = (_req, _res, next) =>
     key ? next() : next(new ApiError(503, 'KEY_MISSING', 'Pass encryption key has not been configured.'));
 
+  // Public read-only catalogue for the pre-sign-in landing page (no PII, no tokens).
+  router.get('/public/events', async (_req, res) => {
+    const result = await pool.query<{
+      id: string; title: string; category: 'event' | 'proshow' | 'comedy'; venue_name: string;
+      starts_at: string; ends_at: string; student_fee_paise: number; outsider_fee_paise: number;
+      capacity: number; confirmed_count: string;
+    }>(`
+      SELECT e.id, e.title, e.category, e.venue_name, e.starts_at, e.ends_at,
+             e.student_fee_paise, e.outsider_fee_paise, e.capacity,
+             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.status = 'confirmed') AS confirmed_count
+      FROM fest_events e
+      ORDER BY e.starts_at ASC, e.title ASC
+      LIMIT 20
+    `);
+    res.json({
+      events: result.rows.map(row => ({
+        id: row.id,
+        title: row.title,
+        category: row.category,
+        venueName: row.venue_name,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        capacity: row.capacity,
+        remainingSeats: Math.max(0, row.capacity - Number(row.confirmed_count)),
+        studentFeePaise: row.student_fee_paise,
+        outsiderFeePaise: row.outsider_fee_paise,
+      })),
+    });
+  });
+
   // List fest events and shows with caller-specific server-computed fee and registration state.
   router.get('/events', authenticate, allow('attendee', 'outsider', 'gate', 'admin'), async (_req, res) => {
     const u = principal(res);

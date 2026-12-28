@@ -229,3 +229,9 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - Backend: extended `server/security.ts` (`Role`), `server/entry-code.ts` (`'show'` / `POS1:`), `server/app.ts` (`accountType`, mounted `eventRoutes`), `server/wallet.ts` & `server/attendance.ts` (allowed `'outsider'`), and created `server/events.ts` (`GET /api/events`, `POST /api/events/:id/register`, `GET /api/events/passes/:id/code`, `POST /api/gate/show-verify`, `POST /api/gate/show-checkin`).
 - Frontend: added `client/Events.tsx` & `client/events.css` (`EventsCatalog`, `ShowGateCheckin`), wired `Events & shows` into Student & Outsider workspaces, `Proshow entry` & `Comedy entry` into Gate staff workspace, and `Student` / `Outsider / Visitor` selector into registration in `client/main.tsx`. Updated `client/Wallet.tsx` ledger label for `event_pass`.
 - Verified `npm run build` (`427.57 kB` / `138.02 kB` gzip JS; `45.20 kB` / `9.57 kB` gzip CSS), `npm run lint`, `npm test` (18/18), and `npm run db:migrate`. Integration/concurrency tests specifically covering `event_passes` waitlist races and cross-category show-checker rejections remain to be added before merging into `main`.
+
+## 28 Dec 2026 — Pre-sign-in Landing page (`ui-redesign`)
+
+- Added `GET /api/public/events` (read-only, zero-PII) in `server/events.ts`.
+- Added `client/Landing.tsx` and `client/landing.css` with perforated `NextUpTicket`, `CouponTicket` pass tier cards, live PostgreSQL line-up table, and `← Home` navigation back from `SignIn`.
+- Verified `npm run build` (`435.72 kB` / `140.04 kB` gzip JS; `49.27 kB` / `10.19 kB` gzip CSS), `npm run lint`, and `npm test` (18/18).

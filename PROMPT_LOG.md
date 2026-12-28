@@ -189,3 +189,8 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - User defined Student (free fest events, paid proshow/comedy) vs Outsider/Attendee (pays event & show fees, QR ready for direct entry) and requested Proshow entry & Comedy entry QR checkers for Gate staff.
 - Implemented migration `007_events_and_show_passes.sql` (applied live), `server/events.ts`, `POS1:` encrypted tokens, role/ledger updates, `client/Events.tsx`, and Gate staff checkers. Verified build, lint, 18/18 unit tests, and live migration.
+
+## 28 Dec 2026 — Pre-sign-in Landing page & coupon styles (`ui-redesign`)
+
+- User requested copying the pre-sign-in coupon/ticket styles and landing page layout from `design_reference.zip` into the project.
+- Added `GET /api/public/events`, `client/Landing.tsx`, `client/landing.css`, and wired `Landing` ↔ `SignIn` (`← Home`). Verified build, lint, and 18/18 unit tests.

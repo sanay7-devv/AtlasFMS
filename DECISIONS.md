@@ -179,3 +179,9 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **No `JWT_SECRET` added:** Kept PostgreSQL-backed opaque HttpOnly sessions (`pearl_session`) for immediate server-side revocation and XSS safety; Google OIDC ID tokens are verified against Google's RS256 public keys via `google-auth-library`.
 - **Atomic seat & waitlist transactions (`server/events.ts`):** `POST /api/events/:id/register` locks the `fest_events` row (`FOR UPDATE`), checks fest window + idempotency `request_id` + existing pass, computes authoritative fee server-side from caller's role, debits `wallets` (`FOR UPDATE`) when fee > 0, issues AES-256-GCM encrypted opaque `POS1:` QR tokens bound to `event_passes.id` + `'show'`, or places overflow registrations into `status = 'waitlisted'` with ₹0 charge and no QR token.
 - **Category-strict staff checkers:** `POST /api/gate/show-verify` and `POST /api/gate/show-checkin` enforce exact `category` match (`proshow` vs `comedy`), preventing cross-show or coupon/main-gate pass reuse.
+
+## 28 Dec 2026 — Pre-sign-in Landing page with NextUpTicket & CouponTicket tiers (`ui-redesign`)
+
+- Added read-only, zero-PII `GET /api/public/events` endpoint in `server/events.ts` returning only event title, category, venue, dates, capacity, remaining seats, and synthetic student/outsider fees.
+- Built `client/Landing.tsx` + `client/landing.css` matching `design_reference/components/events/{next-up-ticket,coupon-ticket}.tsx` and `landing-screen.tsx`: sticky public header, hero with perforated `NextUpTicket`, 3 perforated `CouponTicket` pass cards (`Student Pass`, `Proshow Night` marked `Best value`, `Comedy Night`), and live `Events & shows` line-up table.
+- Wired `Landing` ↔ `SignIn` state toggle in `client/main.tsx` with `← Home` button on the Sign-In top bar and pre-selected `Student` / `Outsider` account type hints when clicking a pass card.

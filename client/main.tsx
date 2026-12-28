@@ -31,6 +31,7 @@ import { BookingCalendar, BookingRequests } from './Bookings';
 import { Wallet, VendorCoupons, VendorHistory } from './Wallet';
 import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
 import { EventsCatalog, ShowGateCheckin } from './Events';
+import { Landing } from './Landing';
 
 type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = { id: string; displayName: string; email: string; role: Role; festId: string; clubId: string | null; vendorId: string | null };
@@ -101,9 +102,19 @@ const demoDesks: { role: Role; label: string; subtitle: string }[] = [
   { role: 'admin', label: 'Admin', subtitle: 'Approvals, guests & overview' },
 ];
 
-function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
-  const [register, setRegister] = useState(false);
-  const [accountType, setAccountType] = useState<'student' | 'outsider'>('student');
+function SignIn({
+  onSignedIn,
+  onBackHome,
+  initialRegister = false,
+  initialAccountType = 'student',
+}: {
+  onSignedIn: () => Promise<void>;
+  onBackHome: () => void;
+  initialRegister?: boolean;
+  initialAccountType?: 'student' | 'outsider';
+}) {
+  const [register, setRegister] = useState(initialRegister);
+  const [accountType, setAccountType] = useState<'student' | 'outsider'>(initialAccountType);
   const [google, setGoogle] = useState(false);
   const [googleNotice, setGoogleNotice] = useState('');
   const [email, setEmail] = useState('');
@@ -133,7 +144,11 @@ const workspaceSummaries: { role: Role; title: string; subtitle: string }[] = [
   return <div className="sign-in-page">
     <header className="sign-in-topbar">
       <Brand/>
-      <div className="account-actions"><ThemeToggleButton/><Appearance/></div>
+      <div className="account-actions">
+        <button type="button" className="secondary home-back-btn" onClick={onBackHome}>← Home</button>
+        <ThemeToggleButton/>
+        <Appearance/>
+      </div>
     </header>
     <main className="sign-in">
       <section className="intro">
@@ -375,6 +390,11 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [authView, setAuthView] = useState<'landing' | 'signin'>(() =>
+    new URLSearchParams(location.search).get('auth') === 'google-failed' ? 'signin' : 'landing',
+  );
+  const [initialRegister, setInitialRegister] = useState(false);
+  const [initialAccountType, setInitialAccountType] = useState<'student' | 'outsider'>('student');
   async function refresh() {
     setError('');
     try { const data = await api<{ user: User }>('/auth/me'); setUser(data.user); }
@@ -384,7 +404,20 @@ function App() {
   useEffect(() => { void refresh().catch(() => undefined); }, []);
   if (loading) return <main className="center"><Brand/><p role="status">Connecting to workspace.</p></main>;
   if (error && !user) return <main className="center"><Brand/><h1>Unable to connect</h1><p role="alert">{error}</p><button className="primary" onClick={() => void refresh().catch(() => undefined)}>Retry</button></main>;
-  return user ? <Workspace user={user} onSignOut={async () => { await api('/auth/logout', {}); setUser(null); }}/> : <SignIn onSignedIn={refresh}/>;
+  if (user) return <Workspace user={user} onSignOut={async () => { await api('/auth/logout', {}); setUser(null); setAuthView('landing'); }}/>;
+  if (authView === 'landing') {
+    return <Landing onOpenSignIn={(mode = 'signin', acct = 'student') => {
+      setInitialRegister(mode === 'register');
+      setInitialAccountType(acct);
+      setAuthView('signin');
+    }}/>;
+  }
+  return <SignIn
+    onSignedIn={refresh}
+    onBackHome={() => setAuthView('landing')}
+    initialRegister={initialRegister}
+    initialAccountType={initialAccountType}
+  />;
 }
 applyTheme(readTheme());
 applyMode(readMode());
