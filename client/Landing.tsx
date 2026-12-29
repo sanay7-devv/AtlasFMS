@@ -24,7 +24,7 @@ type PublicEvent = {
   outsiderFeePaise: number;
 };
 
-type CouponTier = {
+type AccessSummary = {
   id: string;
   goodFor: string;
   name: string;
@@ -36,57 +36,66 @@ type CouponTier = {
   accountHint: 'student' | 'outsider';
 };
 
-const couponTiers: CouponTier[] = [
-  {
-    id: 'day-pass',
-    goodFor: 'Outsiders · Any one day',
-    name: 'Day Pass',
-    priceLabel: '₹400',
-    blurb: 'Pick a day and come and go as you like.',
-    perks: [
-      'Entry to every venue for one day',
-      'One re-entry at the gate per day',
-      'Use it on any of the four days',
-    ],
-    cta: 'Buy Day Pass',
-    accountHint: 'outsider',
-  },
-  {
-    id: 'two-day-pass',
-    goodFor: 'Outsiders · Any two days',
-    name: 'Two-Day Pass',
-    priceLabel: '₹750',
-    blurb: 'Two days, your pick.',
-    perks: [
-      'Entry to every venue for two days',
-      'Save ₹50 against two Day Passes',
-      'One re-entry at the gate per day',
-    ],
-    cta: 'Buy Two-Day Pass',
-    accountHint: 'outsider',
-  },
-  {
-    id: 'all-access-pass',
-    goodFor: 'Outsiders · All four days',
-    name: 'All-Access Pass',
-    priceLabel: '₹1,200',
-    blurb: 'The whole fest, wristband and all.',
-    perks: [
-      'Entry to all four days, every venue',
-      'Priority lane at Gate 1',
-      'Reserved block at Rangmanch shows, subject to seats',
-    ],
-    bestValue: true,
-    cta: 'Buy All-Access Pass',
-    accountHint: 'outsider',
-  },
-];
-
 const categoryLabel: Record<'event' | 'proshow' | 'comedy', string> = {
   event: 'Event',
   proshow: 'Proshow',
   comedy: 'Comedy',
 };
+
+function buildAccessCards(events: PublicEvent[]): AccessSummary[] {
+  const proshows = events.filter(e => e.category === 'proshow');
+  const comedies = events.filter(e => e.category === 'comedy');
+  const minPrice = (list: PublicEvent[]) => {
+    if (!list.length) return 'TBA';
+    const min = Math.min(...list.map(e => e.outsiderFeePaise));
+    return min === 0 ? 'FREE' : `From ${rupees(min)}`;
+  };
+  return [
+    {
+      id: 'student-access',
+      goodFor: 'Campus students · Direct QR',
+      name: 'Student Entry',
+      priceLabel: '₹0',
+      blurb: 'Free registration across published fest events, proshows, and comedy nights.',
+      perks: [
+        'Instant single-use entry QR after sign-in',
+        'Mock wallet & single-use stall coupons',
+        'Real-time seat availability from PostgreSQL',
+      ],
+      cta: 'Create student account',
+      accountHint: 'student',
+    },
+    {
+      id: 'outsider-proshow',
+      goodFor: `Outsiders · ${proshows.length} published proshow${proshows.length === 1 ? '' : 's'}`,
+      name: 'Proshow Passes',
+      priceLabel: minPrice(proshows),
+      blurb: 'Per-show passes paid with mock wallet funds. Verified at the Proshow gate.',
+      perks: [
+        'Atomic seat cap & automatic waitlist queue',
+        'Encrypted POS1 QR pass bound to the show',
+        'No real payments — synthetic demo funds only',
+      ],
+      bestValue: true,
+      cta: 'Register as outsider',
+      accountHint: 'outsider',
+    },
+    {
+      id: 'outsider-comedy',
+      goodFor: `Outsiders · ${comedies.length} published comedy show${comedies.length === 1 ? '' : 's'}`,
+      name: 'Comedy & Events',
+      priceLabel: minPrice(comedies),
+      blurb: 'Register per event using mock wallet funds with live remaining-seat counts.',
+      perks: [
+        'Category-strict QR verification at the gate',
+        'Replay & expiry protection server-side',
+        'Live updates directly from the database',
+      ],
+      cta: 'Register as outsider',
+      accountHint: 'outsider',
+    },
+  ];
+}
 
 function CheckIcon() {
   return (
@@ -98,11 +107,15 @@ function CheckIcon() {
 
 export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 'register', accountType?: 'student' | 'outsider') => void }) {
   const [events, setEvents] = useState<PublicEvent[]>([]);
+  const [loadError, setLoadError] = useState('');
   useEffect(() => {
-    void api<{ events: PublicEvent[] }>('/public/events').then(r => setEvents(r.events)).catch(() => undefined);
+    void api<{ events: PublicEvent[] }>('/public/events')
+      .then(r => { setEvents(r.events); setLoadError(''); })
+      .catch(() => setLoadError('Live line-up could not be loaded right now. Sign in to access your workspace.'));
   }, []);
 
   const nextUp = events.find(e => e.category === 'proshow') ?? events[0] ?? null;
+  const accessCards = buildAccessCards(events);
 
   return (
     <div className="landing-page">
@@ -175,19 +188,20 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
 
         <section id="coupons" className="landing-section">
           <div className="landing-section-head">
-            <p className="eyebrow">OUTSIDER PASSES</p>
-            <h2>Pick your pass before the gates open.</h2>
-            <p className="muted">Entry and event registration are always free for students — no pass needed, direct access to entry QR codes. Prices below are for outsiders only.</p>
+            <p className="eyebrow">ACCESS &amp; PRICING</p>
+            <h2>Live pass access straight from the fest schedule.</h2>
+            <p className="muted">Entry and event registration are always free for students. Outsiders pay per event using synthetic mock wallet funds — prices and seat counts below come directly from PostgreSQL.</p>
           </div>
+          {loadError && <p role="alert" className="error">{loadError}</p>}
           <div className="coupon-tier-grid">
-            {couponTiers.map(tier => (
-              <TicketStub key={tier.id} className="coupon-tier-ticket" railLabel="ATLAS '27 · Coupon">
+            {accessCards.map(tier => (
+              <TicketStub key={tier.id} className="coupon-tier-ticket" railLabel="ATLAS '27 · Pass">
                 <div className="coupon-tier-head">
                   <div>
                     <p className="coupon-tier-eyebrow">{tier.goodFor}</p>
                     <h3>{tier.name}</h3>
                   </div>
-                  {tier.bestValue && <span className="coupon-best-value">Best value</span>}
+                  {tier.bestValue && <span className="coupon-best-value">Popular</span>}
                 </div>
                 <p className="coupon-tier-price text-money">{tier.priceLabel}</p>
                 <p className="muted coupon-tier-blurb">{tier.blurb}</p>
@@ -199,7 +213,7 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
                 <button
                   type="button"
                   className={tier.bestValue ? 'primary coupon-tier-btn coupon-tier-btn-primary' : 'secondary coupon-tier-btn coupon-tier-btn-outline'}
-                  aria-label={`${tier.cta} for ${tier.priceLabel}`}
+                  aria-label={`${tier.cta} (${tier.priceLabel})`}
                   onClick={() => onOpenSignIn('register', tier.accountHint)}
                 >
                   {tier.cta}
@@ -208,7 +222,7 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
             ))}
           </div>
           <p className="muted coupon-tier-footnote">
-            Passes above are for outsider accounts only (mock demo pricing, no real payments). Students enter free with direct QR access and their college ID.
+            Demo only: zero real payments, synthetic identities and balances. All registrations and QR passes are enforced server-side in PostgreSQL.
           </p>
         </section>
 

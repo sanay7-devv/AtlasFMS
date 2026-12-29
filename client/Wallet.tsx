@@ -5,10 +5,24 @@ import { toDataURL } from 'qrcode';
 import { rupees,toPaise } from './money';
 import { showInstant } from './booking-time';
 import { QRScanner } from './QRScanner';
+import { WalletTransfers } from './Transfers';
+import { StudentScanPay } from './StudentScanPay';
 import './wallet.css';
 
 type Coupon={id:string;vendor_id:string;vendor_name:string;amount_paise:number;expires_at:string;status:'active'|'expired'|'redeemed';created_at:string};
-type WalletData={balancePaise:number;vendors:{id:string;name:string}[];entries:{id:string;kind:'topup'|'coupon_issued'|'event_pass';amount_paise:number;balance_after_paise:number;created_at:string}[];coupons:Coupon[]};
+type EntryKind='topup'|'coupon_issued'|'event_pass'|'transfer_out'|'transfer_in'|'transfer_reversal_out'|'transfer_reversal_in'|'vendor_payment';
+const entryLabel:Record<EntryKind,string>={
+  topup:'Mock top-up',
+  coupon_issued:'Coupon issued',
+  event_pass:'Event / show pass',
+  transfer_out:'Transfer sent',
+  transfer_in:'Transfer received',
+  transfer_reversal_out:'Transfer reversed (debit)',
+  transfer_reversal_in:'Transfer reversed (refund)',
+  vendor_payment:'Stall QR payment',
+};
+const isCredit=(kind:EntryKind)=>kind==='topup'||kind==='transfer_in'||kind==='transfer_reversal_in';
+type WalletData={balancePaise:number;vendors:{id:string;name:string}[];entries:{id:string;kind:EntryKind;amount_paise:number;balance_after_paise:number;created_at:string}[];coupons:Coupon[]};
 type Pending={kind:'topup'|'issue';requestId:string;amountPaise:number;vendorId?:string};
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function recover(slot:string):{operation:Pending|null;blocked:boolean}{
@@ -95,11 +109,11 @@ export function Wallet({userId,festId}:{userId:string;festId:string}){
       await refresh();
     }finally{inFlight.current=false;setBusy(false);}
   }
-  const topupPaise=toPaise(topup),issuePaise=toPaise(value);
+  const topupPaise=toPaise(topup);
   const activeCoupons=data?.coupons.filter(c=>c.status==='active')??[];
   const pastCoupons=data?.coupons.filter(c=>c.status!=='active')??[];
   return <>
-    <PageHeader eyebrow="MOCK WALLET" title="Wallet & coupons" description="Mock funds · valid at demo fest merchants" actions={<button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
+    <PageHeader eyebrow="MOCK WALLET" title="Scan & pay" description="Scan a stall QR to pay instantly, top up mock funds, or transfer balance to a peer." actions={<button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
     {error&&<p role="alert" className="error">{error}</p>}
     {notice&&<p role="status" className="booking-notice">{notice}</p>}
     {recovery.blocked&&<p role="alert" className="error">Saved wallet recovery is unavailable. New wallet operations are disabled. Check history and use an isolated browser session only after reconciling any previous operation.</p>}
@@ -107,26 +121,25 @@ export function Wallet({userId,festId}:{userId:string;festId:string}){
     {!data?<p role="status">{loading?'Loading wallet…':'Wallet unavailable. Refresh to retry.'}</p>:
       <div className="wallet-grid">
         <div className="wallet-stack">
-          <section className="panel wallet-balance"><span>Available balance</span><strong className="text-money">{rupees(data.balancePaise)}</strong><small>Demo money only · {activeCoupons.length} active coupon{activeCoupons.length===1?'':'s'}</small></section>
-          <section className="panel wallet-section"><h2>Active coupons</h2>
-            {!activeCoupons.length?<EmptyState mascot="kulhad" title="No active coupons" description="Issue a single-use coupon for any fest stall to generate its QR code."/>:
+          <section className="panel wallet-balance"><span>Available balance</span><strong className="text-money">{rupees(data.balancePaise)}</strong><small>Demo money only · ready to scan &amp; pay</small></section>
+          <StudentScanPay balancePaise={data.balancePaise} onPaid={refresh}/>
+          {activeCoupons.length>0&&<section className="panel wallet-section"><h2>Legacy active coupons</h2>
               <div className="ticket-stack">{activeCoupons.map(c=><TicketStub key={c.id} className="coupon-ticket" rail={<button className="secondary coupon-rail-btn" onClick={()=>void showCode(c)}>View QR</button>}>
                 <div className="coupon-ticket-head"><strong className="text-money coupon-ticket-amount">{rupees(c.amount_paise)}</strong><StatusBadge tone="approved">Active</StatusBadge></div>
                 <p className="coupon-ticket-merchant">{c.vendor_name}</p>
                 <small className="muted">Valid until {showInstant(c.expires_at)} IST</small>
-              </TicketStub>)}</div>}
+              </TicketStub>)}</div>
+          </section>}
+          <section className="panel wallet-section"><h2>Wallet activity</h2>{!data.entries.length?<EmptyState mascot="patang" title="No activity yet" description="Top-ups, stall payments, and transfers will appear here in chronological order."/>:
+            data.entries.map(e=><article className="coupon-row" key={e.id}><div><strong>{entryLabel[e.kind]??'Wallet entry'}</strong><small>{showInstant(e.created_at)} IST</small></div><div className="wallet-amount"><strong className={isCredit(e.kind)?'amount-credit text-money':'amount-debit text-money'}>{isCredit(e.kind)?'+':'−'}{rupees(e.amount_paise)}</strong><small>Balance {rupees(e.balance_after_paise)}</small></div></article>)}
           </section>
-          <section className="panel wallet-section"><h2>Wallet activity</h2>{!data.entries.length?<EmptyState mascot="patang" title="No activity yet" description="Top-ups and issued coupons will appear here in chronological order."/>:
-            data.entries.map(e=><article className="coupon-row" key={e.id}><div><strong>{e.kind==='topup'?'Mock top-up':e.kind==='event_pass'?'Event / show pass':'Coupon issued'}</strong><small>{showInstant(e.created_at)} IST</small></div><div className="wallet-amount"><strong className={e.kind==='topup'?'amount-credit text-money':'amount-debit text-money'}>{e.kind==='topup'?'+':'−'}{rupees(e.amount_paise)}</strong><small>Balance {rupees(e.balance_after_paise)}</small></div></article>)}
-          </section>
+          <WalletTransfers onBalanceChanged={refresh}/>
         </div>
         <div className="wallet-stack">
           <form className="panel wallet-section" onSubmit={e=>mutate(e,'topup')}><h2>Mock top-up</h2>
             <div className="preset-row" role="group" aria-label="Quick top-up amounts">{['100','250','500','1000'].map(amt=><button key={amt} type="button" className="secondary preset-chip" aria-pressed={topup===amt} disabled={busy||loading||Boolean(pending)||recovery.blocked} onClick={()=>setTopup(amt)}>₹{amt}</button>)}</div>
             <label>Top-up amount (₹)<input inputMode="decimal" value={topup} onChange={e=>setTopup(e.target.value)} required/></label><button className="primary" disabled={busy||loading||Boolean(pending)||recovery.blocked||topupPaise===null}>Add mock funds</button></form>
-          <form className="panel wallet-section" onSubmit={e=>void mutate(e,'issue')}><h2>Issue a coupon</h2><label htmlFor="coupon-merchant">Merchant</label><select id="coupon-merchant" value={merchant} onChange={e=>setMerchant(e.target.value)}>{data.vendors.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select><label>Coupon amount (₹)<input inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} required/></label>
-            <button className="primary" disabled={busy||loading||Boolean(pending)||recovery.blocked||!merchant||issuePaise===null||issuePaise>data.balancePaise}>Issue coupon</button><p className="fine">One use at the selected merchant. Value expires at fest end. Automatic refunds are unavailable in this demo.</p></form>
-          <section className="panel wallet-section"><h2>Past coupons</h2>{!pastCoupons.length&&<p className="muted">No redeemed or expired coupons.</p>}{pastCoupons.map(c=><article key={c.id} className="coupon-row"><div><strong className="text-money">{rupees(c.amount_paise)} · {c.vendor_name}</strong><small>{showInstant(c.created_at)} IST</small></div><StatusBadge tone={c.status==='redeemed'?'used':'expired'}>{c.status==='redeemed'?'Redeemed':'Expired'}</StatusBadge></article>)}</section>
+          {pastCoupons.length>0&&<section className="panel wallet-section"><h2>Legacy past coupons</h2>{pastCoupons.map(c=><article key={c.id} className="coupon-row"><div><strong className="text-money">{rupees(c.amount_paise)} · {c.vendor_name}</strong><small>{showInstant(c.created_at)} IST</small></div><StatusBadge tone={c.status==='redeemed'?'used':'expired'}>{c.status==='redeemed'?'Redeemed':'Expired'}</StatusBadge></article>)}</section>}
         </div>
       </div>}
     <dialog ref={dialog} className="coupon-dialog" aria-label="Coupon QR" onClose={clearCode}>

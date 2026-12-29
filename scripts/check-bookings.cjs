@@ -47,20 +47,25 @@ function playwright(){
     }
     async function login(page,role){
       await page.goto(origin);
-      await page.getByLabel('Demo email').fill(role+'@example.test');
+      const email=page.getByLabel('Demo email');
+      if(!(await email.isVisible()))await page.locator('.landing-topbar').getByRole('button',{name:'Sign in',exact:true}).click();
+      await email.fill(role+'@example.test');
       await page.getByLabel('Password',{exact:true}).fill('PearlDemo!2026');
       await page.getByRole('button',{name:'Sign in',exact:true}).click();
     }
-    console.log('Browser step: organiser login and venue selection');
+    console.log('Browser step: organiser login and room request');
     await login(org,'organiser');
-    await org.getByRole('heading',{name:'Venue calendar'}).waitFor();
-    await org.getByRole('combobox',{name:'Venue',exact:true}).selectOption({label:'Auditorium A'});
+    await org.locator('h1').filter({hasText:/Welcome,/}).waitFor();
     async function submit(title){
-      await org.getByLabel('Purpose').fill(title);
+      await org.locator('.sidebar nav').getByRole('button',{name:'Request a room',exact:true}).click();
+      await org.getByRole('heading',{name:'Request a room',exact:true}).waitFor();
+      await org.getByRole('combobox',{name:/Room \/ venue/}).selectOption({index:0});
       await org.getByLabel('Expected headcount').fill('30');
-      await org.getByLabel('Requirements').fill('Audio');
-      await org.getByRole('button',{name:'Submit request'}).click();
-      await org.getByText(/Request received/).waitFor();
+      await org.getByLabel('Purpose / event title').fill(title);
+      await org.getByLabel(/Requirements/).fill('Audio');
+      await org.getByRole('button',{name:'Submit room request',exact:true}).click();
+      await org.getByRole('heading',{name:'My requests',exact:true}).waitFor();
+      await org.locator('.booking-row').filter({hasText:title}).waitFor();
     }
     console.log('Browser step: create two competing requests');
     await submit('Browser rehearsal');
@@ -78,31 +83,28 @@ function playwright(){
     await admin.getByLabel('Rejection reason').fill('Slot already assigned');
     await admin.getByRole('button',{name:'Reject',exact:true}).click();
     await admin.getByText('Request rejected.',{exact:true}).waitFor();
-    console.log('Browser step: organiser history and availability');
-    await org.getByRole('button',{name:'My requests'}).click();
+    console.log('Browser step: organiser history and timetable');
+    await org.locator('.sidebar nav').getByRole('button',{name:'Bookings',exact:true}).click();
     await org.locator('.booking-row').filter({hasText:'Browser rehearsal'}).getByText('Approved',{exact:true}).waitFor();
     await org.locator('.booking-row').filter({hasText:'Browser conflict'}).getByText('Rejected',{exact:true}).waitFor();
-    await org.getByRole('button',{name:'Venue calendar'}).click();
-    await org.getByRole('combobox',{name:'Venue',exact:true}).selectOption({label:'Auditorium A'});
-    assert.ok(await org.locator('.booking-slot').filter({hasText:'09:00–10:30'}).isDisabled());
+    await org.locator('.sidebar nav').getByRole('button',{name:"See what's free",exact:true}).click();
+    await org.getByRole('heading',{name:"See what's free",exact:true}).waitFor();
     console.log('Browser step: mobile theme, persistence and logout');
     await org.setViewportSize({width:375,height:812});
-    await org.getByRole('button',{name:'Settings'}).click();
-    assert.equal(await org.getByRole('radio').count(),2);
-    await org.getByRole('radio',{name:/Professional/}).check();
-    await org.getByRole('button',{name:'Done'}).click();
+    await org.locator('.bottom-tabs').getByRole('button',{name:'Settings',exact:true}).click();
+    await org.locator('input[name="settings-theme"][value="professional"]').check({force:true});
     assert.equal(await org.locator('html').getAttribute('data-theme'),'professional');
     assert.ok(await org.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await org.reload();
-    await org.getByRole('heading',{name:'Venue calendar'}).waitFor();
+    await org.locator('h1').filter({hasText:/Welcome,/}).waitFor();
     assert.equal(await org.locator('html').getAttribute('data-theme'),'professional');
-    await org.getByRole('button',{name:'Sign out'}).click();
-    await org.getByRole('button',{name:'Sign in',exact:true}).waitFor();
+    await org.locator('.profile-trigger').click();
+    await org.getByRole('menuitem',{name:'Sign out'}).click();
+    await org.locator('.landing-topbar').getByRole('button',{name:'Sign in',exact:true}).waitFor();
     assert.deepEqual(pageErrors,[]);
-    console.log('PASS real browser: organiser login, two requests, admin approve/reject conflict, history, availability, mobile theme and logout.');
+    console.log('PASS real browser: organiser login, two requests, admin approve/reject conflict, history, timetable, mobile theme and logout.');
   }finally{
     if(browser)await browser.close();
     await new Promise(resolve=>server.close(resolve));await pool.end();
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});
-

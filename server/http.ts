@@ -2,7 +2,7 @@ import type { Response } from 'express';
 import type { z } from 'zod';
 import type { Role } from './security.ts';
 
-export type Principal = { id:string; displayName:string; email:string; festId:string; role:Role; clubId:string|null; vendorId:string|null };
+export type Principal = { id:string; displayName:string; email:string; festId:string; role:Role; clubId:string|null; vendorId:string|null; bio:string|null; avatarDataUrl:string|null };
 export class ApiError extends Error {
   status:number; code:string; constructor(status:number,code:string,message:string){super(message);this.status=status;this.code=code;}
 }

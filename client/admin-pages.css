@@ -83,3 +83,42 @@
   font-size: 12px;
   font-weight: 700;
 }
+.transfer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.transfer-box {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+.transfer-box h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 18px;
+}
+.transfer-box form,
+.transfer-qr-wrap,
+.transfer-confirm-form {
+  display: grid;
+  gap: 10px;
+}
+.reverse-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.reverse-inline input {
+  width: 140px;
+}
+@media (max-width: 780px) {
+  .transfer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

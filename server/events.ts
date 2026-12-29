@@ -48,7 +48,10 @@ type ShowRow = {
   title: string;
   venue_name: string;
   ends_at: Date;
+  expired: boolean;
   checked_at: Date | null;
+  checked_by: string | null;
+  checked_request_id: string | null;
   holder_name: string;
 };
 
@@ -186,27 +189,30 @@ export function eventRoutes(
       ORDER BY CASE WHEN e.status = 'pending' THEN 0 ELSE 1 END, e.created_at DESC, e.id
     `, [u.festId, u.role === 'admin' ? null : u.clubId]);
 
-    const slotsResult = await pool.query<{
-      id: string; event_id: string; venue_id: string | null; venue_name: string | null;
-      venue_code: string | null; booking_request_id: string | null; day_label: string;
-      starts_at: string; ends_at: string; conflict: boolean;
-    }>(`
-      SELECT s.id, s.event_id, s.venue_id, v.name AS venue_name, v.code AS venue_code,
-             s.booking_request_id, s.day_label, s.starts_at, s.ends_at,
-             EXISTS(
-               SELECT 1 FROM booking_requests other
-               WHERE other.fest_id = s.fest_id
-                 AND other.venue_id = s.venue_id
-                 AND (s.booking_request_id IS NULL OR other.id <> s.booking_request_id)
-                 AND other.status = 'approved'
-                 AND other.starts_at < s.ends_at
-                 AND other.ends_at > s.starts_at
-             ) AS conflict
-      FROM event_slots s
-      LEFT JOIN venues v ON v.id = s.venue_id
-      WHERE s.fest_id = $1
-      ORDER BY s.starts_at ASC
-    `, [u.festId]);
+    const eventIds = result.rows.map(r => r.id);
+    const slotsResult = eventIds.length
+      ? await pool.query<{
+          id: string; event_id: string; venue_id: string | null; venue_name: string | null;
+          venue_code: string | null; booking_request_id: string | null; day_label: string;
+          starts_at: string; ends_at: string; conflict: boolean;
+        }>(`
+          SELECT s.id, s.event_id, s.venue_id, v.name AS venue_name, v.code AS venue_code,
+                 s.booking_request_id, s.day_label, s.starts_at, s.ends_at,
+                 EXISTS(
+                   SELECT 1 FROM booking_requests other
+                   WHERE other.fest_id = s.fest_id
+                     AND other.venue_id = s.venue_id
+                     AND (s.booking_request_id IS NULL OR other.id <> s.booking_request_id)
+                     AND other.status = 'approved'
+                     AND other.starts_at < s.ends_at
+                     AND other.ends_at > s.starts_at
+                 ) AS conflict
+          FROM event_slots s
+          LEFT JOIN venues v ON v.id = s.venue_id
+          WHERE s.fest_id = $1 AND s.event_id = ANY($2::uuid[])
+          ORDER BY s.starts_at ASC
+        `, [u.festId, eventIds])
+      : { rows: [] };
 
     const slotsByEvent = new Map<string, typeof slotsResult.rows>();
     for (const s of slotsResult.rows) {
@@ -567,7 +573,8 @@ export function eventRoutes(
     const suffix = lock ? ' FOR UPDATE OF p' : '';
     const row = (await db.query<ShowRow>(`
       SELECT p.id, p.fest_id, p.event_id, p.user_id, p.status, e.category, e.title, e.venue_name,
-             e.ends_at, p.checked_at, u.display_name AS holder_name
+             e.ends_at, (clock_timestamp() >= e.ends_at) AS expired,
+             p.checked_at, p.checked_by, p.checked_request_id, u.display_name AS holder_name
       FROM event_passes p
       JOIN fest_events e ON e.id = p.event_id
       JOIN users u ON u.id = p.user_id
@@ -589,28 +596,42 @@ export function eventRoutes(
     if (festRow?.closed_at) throw new ApiError(409, 'FEST_CLOSED', 'The fest window has been closed by the administrator.');
     const row = await lookupShowPass(pool, u.festId, input.code, input.category, false);
     if (row.checked_at) throw new ApiError(409, 'ALREADY_CHECKED_IN', 'This show pass has already been used.');
+    if (row.expired) throw new ApiError(409, 'EXPIRED', 'This show pass has expired.');
     res.json({ passId: row.id, title: row.title, category: row.category, venueName: row.venue_name, holderName: row.holder_name, expiresAt: row.ends_at });
   });
 
-  // Staff atomic check-in for Proshow / Comedy / Event entry checkers.
+  // Staff atomic check-in for Proshow / Comedy / Event entry checkers (idempotent by actor + requestId).
   router.post('/gate/show-checkin', authenticate, allow('gate'), ready, async (req, res) => {
     const input = parse(checkinInput, req.body);
     const u = principal(res);
-    const receipt = await transaction(pool, async db => {
+    const outcome = await transaction(pool, async db => {
+      const row = await lookupShowPass(db, u.festId, input.code, input.category, true);
+      if (row.checked_at) {
+        if (row.checked_by === u.id && row.checked_request_id === input.requestId) {
+          return {
+            replayed: true,
+            receipt: { passId: row.id, title: row.title, category: row.category, holderName: row.holder_name, checkedAt: row.checked_at },
+          };
+        }
+        throw new ApiError(409, 'ALREADY_CHECKED_IN', 'This show pass has already been used.');
+      }
       const festRow = (await db.query<{ closed_at: Date | null }>('SELECT closed_at FROM fests WHERE id = $1', [u.festId])).rows[0];
       if (festRow?.closed_at) throw new ApiError(409, 'FEST_CLOSED', 'The fest window has been closed by the administrator.');
-      const row = await lookupShowPass(db, u.festId, input.code, input.category, true);
-      if (row.checked_at) throw new ApiError(409, 'ALREADY_CHECKED_IN', 'This show pass has already been used.');
+      if (row.expired) throw new ApiError(409, 'EXPIRED', 'This show pass has expired.');
       const checked = (await db.query<{ checked_at: string }>(`
-        UPDATE event_passes SET checked_at = clock_timestamp(), checked_by = $2 WHERE id = $1 RETURNING checked_at
-      `, [row.id, u.id])).rows[0]!;
+        UPDATE event_passes SET checked_at = clock_timestamp(), checked_by = $2, checked_request_id = $3
+        WHERE id = $1 RETURNING checked_at
+      `, [row.id, u.id, input.requestId])).rows[0]!;
       await db.query(`
         INSERT INTO audit_events (fest_id, actor_id, action, entity_type, entity_id)
         VALUES ($1, $2, 'show_checked_in', 'event_pass', $3)
       `, [u.festId, u.id, row.id]);
-      return { passId: row.id, title: row.title, category: row.category, holderName: row.holder_name, checkedAt: checked.checked_at };
+      return {
+        replayed: false,
+        receipt: { passId: row.id, title: row.title, category: row.category, holderName: row.holder_name, checkedAt: checked.checked_at },
+      };
     });
-    res.json({ receipt });
+    res.status(outcome.replayed ? 200 : 201).json({ receipt: outcome.receipt, replayed: outcome.replayed });
   });
 
   return router;

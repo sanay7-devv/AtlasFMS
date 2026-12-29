@@ -45,3 +45,122 @@ export function canAccessScope(m: Membership, type: 'club' | 'vendor', id: strin
 export function isSyntheticEmail(email: string): boolean {
   return /^[a-z0-9][a-z0-9._+-]{0,63}@example\.test$/.test(email);
 }
+
+export function passwordRuleChecks(password: string) {
+  return {
+    minLength: password.length >= 12,
+    maxLength: password.length <= 128,
+    uppercase: /[A-Z]/.test(password),
+    lowercase: /[a-z]/.test(password),
+    number: /[0-9]/.test(password),
+    special: /[^A-Za-z0-9\s]/.test(password),
+  };
+}
+
+export function passwordPolicyError(password: string): string | null {
+  const c = passwordRuleChecks(password);
+  if (!c.maxLength) return 'Password must be 128 characters or fewer.';
+  const missing: string[] = [];
+  if (!c.minLength) missing.push('at least 12 characters');
+  if (!c.uppercase) missing.push('one uppercase letter');
+  if (!c.lowercase) missing.push('one lowercase letter');
+  if (!c.number) missing.push('one number');
+  if (!c.special) missing.push('one special character');
+  return missing.length ? `Password must include ${missing.join(', ')}.` : null;
+}
+
+export function summarizeDevice(userAgent: string | undefined): string {
+  const ua = (userAgent ?? '').slice(0, 512);
+  if (!ua) return 'Unknown device';
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+  else if (/curl\//i.test(ua)) browser = 'curl';
+  else if (/node|undici/i.test(ua)) browser = 'API client';
+
+  let os = '';
+  if (/Windows NT/i.test(ua)) os = 'Windows';
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  const label = os ? `${browser} on ${os}` : browser;
+  return label.slice(0, 80);
+}
+
+const MAX_AVATAR_BYTES = 150 * 1024;
+const AVATAR_PATTERN = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+
+export function validateAvatarDataUrl(
+  value: string,
+): { ok: true; mime: 'image/png' | 'image/jpeg' | 'image/webp' } | { ok: false; message: string } {
+  if (value.length > 220_000) {
+    return { ok: false, message: 'Profile picture is too large. Choose an image under 150 KB.' };
+  }
+  const match = AVATAR_PATTERN.exec(value);
+  if (!match) {
+    return { ok: false, message: 'Profile picture must be a PNG, JPEG, or WebP image.' };
+  }
+  const mime = match[1] as 'image/png' | 'image/jpeg' | 'image/webp';
+  const base64 = match[2]!;
+  const buffer = Buffer.from(base64, 'base64');
+  if (buffer.length < 12 || buffer.length > MAX_AVATAR_BYTES) {
+    return { ok: false, message: 'Profile picture must be a valid image under 150 KB.' };
+  }
+  const isPng =
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a;
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isWebp =
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  const valid = (mime === 'image/png' && isPng) || (mime === 'image/jpeg' && isJpeg) || (mime === 'image/webp' && isWebp);
+  if (!valid) {
+    return { ok: false, message: 'Image content does not match its declared PNG, JPEG, or WebP format.' };
+  }
+  return { ok: true, mime };
+}
+
+const MAX_RECEIPT_BYTES = 1024 * 1024;
+const RECEIPT_PATTERN = /^data:(image\/(?:png|jpeg|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/;
+
+export function validateReceiptDataUrl(
+  value: string,
+): { ok: true; mime: 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf' } | { ok: false; message: string } {
+  if (value.length > 1_450_000) {
+    return { ok: false, message: 'Receipt file is too large. Keep uploads under 1 MB.' };
+  }
+  const match = RECEIPT_PATTERN.exec(value);
+  if (!match) {
+    return { ok: false, message: 'Receipt must be a PNG, JPEG, WebP image, or PDF document.' };
+  }
+  const mime = match[1] as 'image/png' | 'image/jpeg' | 'image/webp' | 'application/pdf';
+  const buffer = Buffer.from(match[2]!, 'base64');
+  if (buffer.length < 8 || buffer.length > MAX_RECEIPT_BYTES) {
+    return { ok: false, message: 'Receipt must be a valid file under 1 MB.' };
+  }
+  const isPng =
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a;
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isWebp =
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+  const isPdf = buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+
+  const valid =
+    (mime === 'image/png' && isPng) ||
+    (mime === 'image/jpeg' && isJpeg) ||
+    (mime === 'image/webp' && isWebp) ||
+    (mime === 'application/pdf' && isPdf);
+  if (!valid) {
+    return { ok: false, message: 'File content does not match its declared PNG, JPEG, WebP, or PDF format.' };
+  }
+  return { ok: true, mime };
+}

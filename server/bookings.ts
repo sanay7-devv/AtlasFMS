@@ -74,6 +74,129 @@ export function bookingRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:(..
     });
     res.status(result.created?201:200).json({id:result.id});
   });
+  router.get('/bookings/availability',authenticate,allow('admin','organiser'),async(_req,res)=>{
+    const user=principal(res);
+    const [festRes,venuesRes,blocksRes]=await Promise.all([
+      pool.query('SELECT id,name,starts_at,ends_at FROM fests WHERE id=$1',[user.festId]),
+      pool.query('SELECT id,code,name,location,capacity,equipment FROM venues WHERE fest_id=$1 ORDER BY name',[user.festId]),
+      pool.query(
+        `SELECT b.id,b.venue_id AS "venueId",b.club_id AS "clubId",c.name AS "clubName",
+                b.starts_at AS "startsAt",b.ends_at AS "endsAt",b.status,
+                CASE WHEN $2::boolean OR b.club_id=$3 THEN b.purpose ELSE 'Reserved slot' END AS title,
+                (b.club_id=$3) AS mine
+         FROM booking_requests b
+         JOIN clubs c ON c.id=b.club_id AND c.fest_id=b.fest_id
+         WHERE b.fest_id=$1 AND b.status IN ('pending','approved')
+         ORDER BY b.starts_at,b.id`,
+        [user.festId,user.role==='admin',user.clubId],
+      ),
+    ]);
+    res.json({fest:festRes.rows[0],venues:venuesRes.rows,blocks:blocksRes.rows});
+  });
+
+  router.post('/bookings/check',authenticate,allow('organiser'),async(req,res)=>{
+    const user=principal(res);
+    if(!user.clubId)throw forbidden();
+    const input=parse(z.object({
+      venueId:uuid,
+      startsAt:z.string().datetime({offset:true}),
+      endsAt:z.string().datetime({offset:true}),
+      headcount:z.number().int().min(1).max(100000),
+    }).strict(),req.body);
+    const startMs=Date.parse(input.startsAt),endMs=Date.parse(input.endsAt);
+    if(!Number.isFinite(startMs)||!Number.isFinite(endMs)||endMs<=startMs){
+      throw new ApiError(400,'INVALID_TIME','End time must be after start time.');
+    }
+    const venuesRes=await pool.query<{id:string;name:string;capacity:number;location:string}>(
+      'SELECT id,name,capacity,location FROM venues WHERE fest_id=$1 ORDER BY capacity,name',
+      [user.festId],
+    );
+    const targetVenue=venuesRes.rows.find(v=>v.id===input.venueId);
+    if(!targetVenue)throw notFound();
+
+    const holdsRes=await pool.query<{
+      id:string;venue_id:string;club_id:string;club_name:string;purpose:string;status:string;starts_at:Date;ends_at:Date;
+    }>(
+      `SELECT b.id,b.venue_id,b.club_id,c.name AS club_name,b.purpose,b.status,b.starts_at,b.ends_at
+       FROM booking_requests b JOIN clubs c ON c.id=b.club_id AND c.fest_id=b.fest_id
+       WHERE b.fest_id=$1 AND b.status IN ('approved','pending')
+       ORDER BY b.starts_at`,
+      [user.festId],
+    );
+    const overlaps=(aStart:number,aEnd:number,bStart:number,bEnd:number)=>aStart<bEnd&&aEnd>bStart;
+    const conflicting=holdsRes.rows.find(h=>h.venue_id===input.venueId&&overlaps(startMs,endMs,h.starts_at.getTime(),h.ends_at.getTime()));
+    const conflict=conflicting?{
+      id:conflicting.id,
+      venueId:conflicting.venue_id,
+      clubName:conflicting.club_name,
+      title:conflicting.club_id===user.clubId?conflicting.purpose:'Reserved slot',
+      status:conflicting.status,
+      startsAt:conflicting.starts_at.toISOString(),
+      endsAt:conflicting.ends_at.toISOString(),
+      mine:conflicting.club_id===user.clubId,
+    }:null;
+
+    const freeRooms=venuesRes.rows
+      .filter(v=>v.id!==input.venueId&&v.capacity>=input.headcount)
+      .filter(v=>!holdsRes.rows.some(h=>h.venue_id===v.id&&h.status==='approved'&&overlaps(startMs,endMs,h.starts_at.getTime(),h.ends_at.getTime())))
+      .map(v=>({venueId:v.id,name:v.name,capacity:v.capacity,location:v.location}));
+
+    // Free windows in the requested room on the same IST calendar day (08:00–23:00).
+    const durationMs=endMs-startMs;
+    const istOffsetMs=5.5*60*60*1000;
+    const istDate=new Date(startMs+istOffsetMs).toISOString().slice(0,10);
+    const dayOpenMs=Date.parse(`${istDate}T08:00:00+05:30`);
+    const dayCloseMs=Date.parse(`${istDate}T23:00:00+05:30`);
+    const roomApproved=holdsRes.rows
+      .filter(h=>h.venue_id===input.venueId&&h.status==='approved'&&overlaps(dayOpenMs,dayCloseMs,h.starts_at.getTime(),h.ends_at.getTime()))
+      .map(h=>[Math.max(dayOpenMs,h.starts_at.getTime()),Math.min(dayCloseMs,h.ends_at.getTime())] as [number,number])
+      .sort((a,b)=>a[0]-b[0]);
+    const freeTimes:{startsAt:string;endsAt:string}[]=[];
+    let cursor=dayOpenMs;
+    for(const [s,e] of roomApproved){
+      if(s-cursor>=durationMs&&freeTimes.length<4){
+        freeTimes.push({startsAt:new Date(cursor).toISOString(),endsAt:new Date(cursor+durationMs).toISOString()});
+      }
+      cursor=Math.max(cursor,e);
+    }
+    if(dayCloseMs-cursor>=durationMs&&freeTimes.length<4){
+      freeTimes.push({startsAt:new Date(cursor).toISOString(),endsAt:new Date(cursor+durationMs).toISOString()});
+    }
+
+    res.json({conflict,freeRooms,freeTimes,overCapacity:input.headcount>targetVenue.capacity});
+  });
+
+  router.post('/bookings/:id/cancel',authenticate,allow('organiser'),async(req,res)=>{
+    const id=parse(uuid,req.params.id),user=principal(res);
+    if(!user.clubId)throw forbidden();
+    const outcome=await transaction(pool,async client=>{
+      const found=await client.query(
+        'SELECT id,status,starts_at FROM booking_requests WHERE id=$1 AND fest_id=$2 AND club_id=$3 FOR UPDATE',
+        [id,user.festId,user.clubId],
+      );
+      const b=found.rows[0];
+      if(!b)throw notFound();
+      if(b.status==='cancelled')return {status:'cancelled'};
+      if(b.status==='rejected')throw new ApiError(409,'ALREADY_REJECTED','Rejected bookings cannot be cancelled.');
+      if(b.status==='approved'){
+        const msUntilStart=new Date(b.starts_at).getTime()-Date.now();
+        if(msUntilStart<48*60*60*1000){
+          throw new ApiError(400,'TOO_LATE_TO_CANCEL','Approved bookings can only be cancelled at least 48 hours (2 days) before the event.');
+        }
+      }
+      await client.query(
+        `UPDATE booking_requests SET status='cancelled',cancelled_at=now(),cancelled_by=$1 WHERE id=$2 AND fest_id=$3`,
+        [user.id,id,user.festId],
+      );
+      await client.query(
+        `INSERT INTO audit_events(fest_id,actor_id,action,entity_type,entity_id) VALUES($1,$2,'booking_cancelled','booking',$3)`,
+        [user.festId,user.id,id],
+      );
+      return {status:'cancelled'};
+    });
+    res.json(outcome);
+  });
+
   router.post('/bookings/:id/decision',authenticate,allow('admin'),async(req,res)=>{
     const id=parse(uuid,req.params.id),input=parse(decisionInput,req.body),user=principal(res);
     const outcome=await transaction(pool,async client=>{

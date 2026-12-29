@@ -116,12 +116,31 @@ export function BookingRequests({admin=false}:{admin?:boolean}){
     catch(e){setError(message(e));}
     finally{await refresh();setBusy(false);}
   }
-  return <><PageHeader eyebrow={admin?'APPROVAL QUEUE':'CLUB REQUESTS'} title={admin?'Venue approvals':'My requests'} description={admin?'Review requests, capacity and conflicts.':'Track your club’s pending and decided bookings.'} actions={<button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
+  async function cancelBooking(id:string){
+    if(busy||!window.confirm('Cancel this booking request? Approved bookings can only be cancelled at least 48 hours before the event.'))return;
+    setBusy(true);setError('');setNotice('');
+    try{await api<{status:string}>('/bookings/'+id+'/cancel',{});setNotice('Booking cancelled.');setSelected('');}
+    catch(e){setError(message(e));}
+    finally{await refresh();setBusy(false);}
+  }
+  const canCancel=(b:Booking)=>b.status==='pending'||(b.status==='approved'&&Date.parse(b.starts_at)-Date.now()>=48*60*60*1000);
+  return <><PageHeader eyebrow={admin?'APPROVAL QUEUE':'CLUB REQUESTS'} title={admin?'Venue approvals':'My bookings'} description={admin?'Review requests, capacity and conflicts.':'Track your club’s pending, approved, rejected, and cancelled bookings. Approved bookings can be cancelled at least 48 hours before the event.'} actions={<button className="secondary" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>}/>
     {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="booking-notice" role="status">{notice}</p>}
     {rows?<div className={admin?'booking-grid':'booking-single'}>
       <section className="panel booking-panel">
         <div className="booking-days" role="group" aria-label="Filter requests"><button className="secondary" aria-pressed={filter==='pending'} onClick={()=>setFilter('pending')}>Pending ({rows.filter(b=>b.status==='pending').length})</button><button className="secondary" aria-pressed={filter==='all'} onClick={()=>setFilter('all')}>All ({rows.length})</button></div>
         <BookingRows rows={rows.filter(b=>filter==='all'||b.status==='pending')} selected={selected} onSelect={admin?id=>{setSelected(id);setReason('');setNotice('');setError('');}:undefined}/>
+        {!admin&&rows.some(b=>b.status==='pending'||b.status==='approved')&&<div style={{marginTop:16,display:'grid',gap:8}}>
+          <strong style={{fontSize:14}}>Cancel a booking (48h rule applies to approved bookings)</strong>
+          {rows.filter(b=>b.status==='pending'||b.status==='approved').map(b=>(
+            <div key={b.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',padding:'8px 12px',border:'1px solid var(--border)',borderRadius:8}}>
+              <span style={{fontSize:14}}>{b.purpose} · {b.venue_name} · {label(b.status)}</span>
+              <button type="button" className="secondary" disabled={busy||!canCancel(b)} onClick={()=>void cancelBooking(b.id)}>
+                {canCancel(b)?'Cancel':'Within 48h'}
+              </button>
+            </div>
+          ))}
+        </div>}
       </section>
       {admin&&<section className="panel booking-panel">{booking?<><h2>{booking.purpose}</h2><p>{booking.club_name}</p><dl>
         <div><dt>Venue</dt><dd>{booking.venue_name}</dd></div><div><dt>Time</dt><dd>{slotLabel(booking.starts_at,booking.ends_at)}</dd></div>

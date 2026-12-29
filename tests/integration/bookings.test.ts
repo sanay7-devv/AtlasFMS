@@ -22,7 +22,7 @@ test('real PostgreSQL scoped venue requests, decisions, history, audit, lock and
     assert.equal((await pool.query('SELECT current_database() AS name')).rows[0].name,'pearlops_test');
     await migrate(pool);
     process.env.ALLOW_DEMO_RESET='1';
-    await seed(pool,{reset:true});
+    await seed(pool,{reset:true,festDays:3});
     const other=randomUUID();
     await pool.query("INSERT INTO users(id,email,display_name) VALUES($1,'otherclub@example.test','Other synthetic organiser')",[other]);
     await pool.query("INSERT INTO identities(user_id,provider,subject,password_hash) VALUES($1,'password','otherclub@example.test',$2)",[other,await hashPassword(DEMO_PASSWORD)]);

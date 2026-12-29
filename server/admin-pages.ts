@@ -18,19 +18,25 @@ export function adminReadRoutes(
       const summary = (
         await db.query<{ total: string; count: number }>(
           `SELECT coalesce(sum(amount_paise), 0)::text AS total, count(*)::int AS count
-           FROM coupon_redemptions
-           WHERE fest_id = $1`,
+           FROM (
+             SELECT amount_paise FROM vendor_payments WHERE fest_id = $1
+             UNION ALL
+             SELECT amount_paise FROM coupon_redemptions WHERE fest_id = $1
+           ) s`,
           [u.festId],
         )
       ).rows[0]!;
       const merchants = (
         await db.query<{ id: string; name: string; total: string; count: number }>(
           `SELECT v.id, v.name,
-                  coalesce(sum(r.amount_paise), 0)::text AS total,
-                  count(r.coupon_id)::int AS count
+                  coalesce(sum(s.amount_paise), 0)::text AS total,
+                  count(s.amount_paise)::int AS count
            FROM vendors v
-           LEFT JOIN coupon_redemptions r
-             ON r.fest_id = v.fest_id AND r.vendor_id = v.id
+           LEFT JOIN (
+             SELECT fest_id, vendor_id, amount_paise FROM vendor_payments
+             UNION ALL
+             SELECT fest_id, vendor_id, amount_paise FROM coupon_redemptions
+           ) s ON s.fest_id = v.fest_id AND s.vendor_id = v.id
            WHERE v.fest_id = $1
            GROUP BY v.id, v.name
            ORDER BY v.name`,
@@ -39,11 +45,15 @@ export function adminReadRoutes(
       ).rows;
       const recent = (
         await db.query<{ id: string; vendor_name: string; amount_paise: number; redeemed_at: Date }>(
-          `SELECT r.coupon_id::text AS id, v.name AS vendor_name, r.amount_paise, r.redeemed_at
-           FROM coupon_redemptions r
-           JOIN vendors v ON v.id = r.vendor_id
-           WHERE r.fest_id = $1
-           ORDER BY r.redeemed_at DESC
+          `SELECT s.id, v.name AS vendor_name, s.amount_paise, s.redeemed_at
+           FROM (
+             SELECT id::text AS id, fest_id, vendor_id, amount_paise, paid_at AS redeemed_at FROM vendor_payments
+             UNION ALL
+             SELECT coupon_id::text AS id, fest_id, vendor_id, amount_paise, redeemed_at FROM coupon_redemptions
+           ) s
+           JOIN vendors v ON v.id = s.vendor_id
+           WHERE s.fest_id = $1
+           ORDER BY s.redeemed_at DESC
            LIMIT 25`,
           [u.festId],
         )
