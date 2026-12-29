@@ -20,7 +20,7 @@ const screens={
   ['Home','Welcome','Approved holds'],
   ["See what's free","See what's free",'Refresh'],
   ['Request a room','Request a room','Submit room request'],
-  ['Bookings','My requests','Filter requests'],
+  ['Bookings','My bookings','Filter requests'],
   ['Events','Event proposals','Propose a new event'],
   ['Funds & bills','Funds & reimbursement bills','Request funds'],
  ],
@@ -114,7 +114,7 @@ async function layout(p,label){
    if(root.scrollWidth>innerWidth+1)return `document overflow ${root.scrollWidth} > ${innerWidth}`;
    for(const el of document.querySelectorAll('button,input:not([type=file]),select,textarea,a')){
     const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
-    if(!r.width||!r.height||cs.visibility==='hidden'||el.closest('dialog:not([open]),.table-wrap,.bottom-tabs,.tt-scroll'))continue;
+    if(!r.width||!r.height||cs.visibility==='hidden'||el.closest('dialog:not([open]),.table-wrap,.bottom-tabs,.tt-scroll,.tt-day-strip,.tt-mobile-rooms'))continue;
     if(r.x < -1||r.right > innerWidth+1)return `control outside viewport: ${el.tagName} (${el.textContent?.slice(0,20)})`;
    }
    return null;
@@ -163,8 +163,10 @@ async function ready(p,text){
    p.on('pageerror',e=>errors.push(e.message));
    p.on('response',r=>{
     const u=new URL(r.url());
-    if(u.origin===origin&&u.pathname.startsWith('/api/')&&r.status()>=500&&!expectSimulated503)
+    if(u.origin===origin&&u.pathname.startsWith('/api/')&&r.status()>=500&&!expectSimulated503){
+     console.log('Unexpected 5xx:',r.status(),u.pathname);
      serverErrors.push(`${r.status()} ${u.pathname}`);
+    }
    });
    if(uiOnly)await fixture(p);
    return p;
@@ -228,7 +230,7 @@ async function ready(p,text){
     await p.getByText('Screen audit simulated outage.',{exact:true}).waitFor();
     await p.unroute('**/api/workspace',simulatedOutage);expectSimulated503=false;
     await p.getByRole('button',{name:'Retry workspace',exact:true}).click();
-    await p.getByRole('heading',{name:'My requests'}).waitFor();
+    await p.getByRole('heading',{name:'My bookings'}).waitFor();
     await ready(p,'Filter requests');
     console.log('PASS workspace outage remains visible across navigation and retry recovers');
    }

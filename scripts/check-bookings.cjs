@@ -64,7 +64,7 @@ function playwright(){
       await org.getByLabel('Purpose / event title').fill(title);
       await org.getByLabel(/Requirements/).fill('Audio');
       await org.getByRole('button',{name:'Submit room request',exact:true}).click();
-      await org.getByRole('heading',{name:'My requests',exact:true}).waitFor();
+      await org.getByRole('heading',{name:'My bookings',exact:true}).waitFor();
       await org.locator('.booking-row').filter({hasText:title}).waitFor();
     }
     console.log('Browser step: create two competing requests');
@@ -85,6 +85,7 @@ function playwright(){
     await admin.getByText('Request rejected.',{exact:true}).waitFor();
     console.log('Browser step: organiser history and timetable');
     await org.locator('.sidebar nav').getByRole('button',{name:'Bookings',exact:true}).click();
+    await org.getByRole('button',{name:'Refresh',exact:true}).click();
     await org.locator('.booking-row').filter({hasText:'Browser rehearsal'}).getByText('Approved',{exact:true}).waitFor();
     await org.locator('.booking-row').filter({hasText:'Browser conflict'}).getByText('Rejected',{exact:true}).waitFor();
     await org.locator('.sidebar nav').getByRole('button',{name:"See what's free",exact:true}).click();

@@ -50,11 +50,11 @@ function playwright(){try{return require('playwright');}catch{return require(pat
     assert.ok(staticCode.startsWith('VND1:'));
 
     console.log('Wallet browser: student pays via static vendor QR & soundbox fires');
-    await attendee.getByPlaceholder('VND1:… or TRF1:…').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},staticCode);
-    await attendee.getByRole('button',{name:'Verify QR code',exact:true}).click();
-    await attendee.getByRole('heading',{name:'Canteen Corner'}).waitFor();
+    await attendee.getByPlaceholder('VND1:...').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},staticCode);
+    await attendee.getByRole('button',{name:'Review vendor QR',exact:true}).click();
+    await attendee.locator('.scan-pay-confirm').getByText('Canteen Corner',{exact:true}).waitFor();
     await attendee.getByLabel(/Amount to pay/i).fill('40');
-    await attendee.getByRole('button',{name:/Pay ₹40\.00/i}).click();
+    await attendee.getByRole('button',{name:'Pay now',exact:true}).click();
     await balance.getByText('₹60.00',{exact:true}).waitFor();
     await vendor.getByRole('alertdialog',{name:'Payment received'}).waitFor();
     await vendor.getByRole('button',{name:'Dismiss'}).click();
@@ -67,9 +67,10 @@ function playwright(){try{return require('playwright');}catch{return require(pat
     const orderCode=await vendor.getByRole('textbox',{name:'Manual payment code'}).inputValue();
     assert.ok(orderCode.startsWith('VND1:'));
 
-    await attendee.getByPlaceholder('VND1:… or TRF1:…').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},orderCode);
-    await attendee.getByRole('button',{name:'Verify QR code',exact:true}).click();
-    await attendee.getByRole('button',{name:/Pay ₹30\.00/i}).click();
+    await attendee.getByPlaceholder('VND1:...').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},orderCode);
+    await attendee.getByRole('button',{name:'Review vendor QR',exact:true}).click();
+    await attendee.locator('.scan-pay-confirm').getByText('₹30.00',{exact:true}).waitFor();
+    await attendee.getByRole('button',{name:'Pay now',exact:true}).click();
     await balance.getByText('₹30.00',{exact:true}).waitFor();
     await vendor.locator('.bottom-tabs').getByRole('button',{name:'History',exact:true}).click();
     await vendor.getByText('₹70.00',{exact:true}).waitFor();
