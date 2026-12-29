@@ -1,0 +1,272 @@
+.club-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 980px;
+}
+
+.club-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.club-eyebrow {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.club-header h1 {
+  margin: 4px 0 0;
+  font: var(--display-weight) clamp(26px, 3.8vw, 36px)/1.14 var(--display);
+  letter-spacing: var(--tracking);
+  color: var(--ink);
+}
+
+.club-header p {
+  margin: 6px 0 0;
+  font-size: 15.5px;
+  color: var(--muted);
+  max-width: 660px;
+}
+
+.club-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.club-stat-card {
+  padding: 18px;
+  background: var(--surface);
+  border: var(--frame);
+  border-radius: var(--radius-md);
+  box-shadow: var(--lift);
+}
+
+.club-stat-card small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.club-stat-card strong {
+  display: block;
+  margin-top: 6px;
+  font: var(--display-weight) 26px/1.15 var(--display);
+  color: var(--ink);
+}
+
+.club-card {
+  background: var(--surface);
+  border: var(--frame);
+  border-radius: var(--radius-md);
+  box-shadow: var(--lift);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.club-card h2 {
+  margin: 0;
+  font: var(--display-weight) 22px/1.2 var(--display);
+  color: var(--ink);
+}
+
+.club-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.club-list-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.club-list-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.club-list-copy strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.club-list-copy small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.club-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: capitalize;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.club-badge[data-status="approved"],
+.club-badge[data-status="disbursed"],
+.club-badge[data-status="reimbursed"] {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.club-badge[data-status="pending"],
+.club-badge[data-status="submitted"] {
+  background: var(--mustard-soft);
+  border-color: var(--stroke);
+  color: var(--ink);
+}
+
+.club-badge[data-status="rejected"],
+.club-badge[data-status="cancelled"] {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.club-badge[data-margin="true"] {
+  background: var(--warning-soft);
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.club-conflict-box {
+  padding: 16px;
+  border-radius: 12px;
+  border: 2px solid var(--stroke);
+  background: var(--danger-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.club-suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.club-suggestion-card {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--stroke);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.club-suggestion-card h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.club-receipt-dialog {
+  width: min(760px, calc(100% - 28px));
+  max-height: calc(100dvh - 40px);
+  padding: 20px;
+  border-radius: 14px;
+  border: 2px solid var(--stroke);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
+  overflow: auto;
+}
+
+.club-receipt-dialog::backdrop {
+  background: var(--scrim);
+}
+
+.club-receipt-img {
+  max-width: 100%;
+  max-height: 65dvh;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  display: block;
+  margin: 12px auto;
+}
+
+.club-receipt-pdf {
+  width: 100%;
+  height: 65dvh;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin: 12px 0;
+}
+
+.club-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.club-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.club-field input,
+.club-field select,
+.club-field textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: var(--control-frame);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 500;
+}
+
+.club-field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+@media (max-width: 680px) {
+  .club-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
