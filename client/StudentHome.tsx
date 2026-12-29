@@ -38,17 +38,6 @@ const istGreeting = () => {
   return 'Good evening';
 };
 
-const istNowLabel = () =>
-  new Intl.DateTimeFormat('en-IN', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: 'Asia/Kolkata',
-  }).format(new Date()) + ' IST';
-
 const categoryLabel: Record<'event' | 'proshow' | 'comedy', string> = {
   event: 'Event',
   proshow: 'Proshow',
@@ -122,9 +111,6 @@ export function StudentHome({
       <header className="student-home-hero">
         <p className="eyebrow">{isOutsider ? 'OUTSIDER WORKSPACE' : 'STUDENT WORKSPACE'}</p>
         <h1>{istGreeting()}, {firstName}.</h1>
-        <p className="muted">
-          {festName} · {istNowLabel()} — live wallet balance, entry pass, and upcoming events from PostgreSQL.
-        </p>
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
