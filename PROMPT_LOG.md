@@ -226,3 +226,9 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 - Confirmed decisions: role-targeted checkboxes (`attendee`, `outsider`, `vendor`, `gate`), exclude `organiser`, Admin actions (create/edit/pin/publish-hide/delete), include in notification bell (no Home card), 4 synthetic seeded notices (3 live + 1 draft), `design_reference` character limits.
 - Implemented migration `013_announcements.sql`, `server/announcements.ts`, `server/notifications.ts`, `server/seed.ts`, `client/api.ts`, `client/icons.tsx`, `client/Announcements.tsx`, `client/announcements.css`, `client/main.tsx`, unit/integration tests, and `scripts/check-screens.cjs` updates.
 - Verification: `npm test` (29/29), `npm run lint`, and `npm run build` passed. PostgreSQL migration/integration blocked by sandbox `ETIMEDOUT 127.0.0.1:5432`; flagged for local run.
+
+### 2026-12-29 — Comprehensive whole-project test & fix pass
+- User requested checking the whole project, solving all errors, and running a comprehensive test pass.
+- Fixed empty-body `DELETE` `415 JSON_REQUIRED` bug in `server/app.ts` (blocking announcement deletion from both `client/api.ts` and `tests/integration/announcements.test.ts`).
+- Updated `check-bookings.cjs`, `check-wallet.cjs`, and `check-screens.cjs` for all new live screens (Club, Vendor Soundbox, Student Scan & Pay, Funds, Transfers, Announcements).
+- Verified `npm run verify:local` **11/11 exit 0** (`local-verification-2026-12-29T14-52-53-679Z.log`), including `29/29` unit tests, `11/11` real PostgreSQL integration suites, and `64` role-screen/theme checks / `340` responsive layout checks.

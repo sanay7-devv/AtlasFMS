@@ -301,3 +301,15 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
   - `client/icons.tsx` (`MegaphoneIcon`, `PinIcon`, `EditIcon`)
   - `scripts/check-screens.cjs` (added `Announcements` nav entries & fixtures)
 - **Next step**: Run `npm run db:migrate`, `npm run db:seed`, `npm run test:integration`, and `npm run test:browser:screens` in local PowerShell with Docker PostgreSQL running.
+
+## 29 Dec 2026 — Comprehensive full-project verification (`ui-redesign`)
+
+- **Fixed production bug:** `server/app.ts` previously rejected empty-body `DELETE` requests with `415 JSON_REQUIRED`, breaking `api('/admin/announcements/' + id, undefined, 'DELETE')` from both `client/api.ts` and `tests/integration/announcements.test.ts`. Updated to require `Content-Type: application/json` on `DELETE` only when a request body is present (`hasBody`), keeping exact `Origin` CSRF enforcement on all mutations.
+- **Updated Chrome E2E suites for all new modules:**
+  - `scripts/check-bookings.cjs`: updated for `ClubHome` → `Request a room` → `Admin Approvals` → `My bookings` (with explicit refresh) → `See what's free` timetable → mobile `Settings` theme persistence → logout.
+  - `scripts/check-wallet.cjs`: updated for `VendorPaymentQR` (`VND1:` static stall & dynamic order QR + Soundbox overlay) ↔ `StudentScanPay` (`Review vendor QR` / `Pay now`) + lost-response recovery.
+  - `scripts/check-screens.cjs`: expanded to cover all **32 live screens × 2 themes = 64 role-screen/theme checks** (including `ClubHome`, `Timetable`, `ClubRequestRoom`, `ClubFunds`, `AdminFunds`, `AdminTransfers`, `VendorPaymentQR`, `VendorPaymentsHistory`, and `Announcements` for `attendee`/`vendor`/`gate`/`admin`), exempting only intentionally scrollable `.tt-scroll`, `.tt-day-strip`, and `.tt-mobile-rooms` containers.
+- **Full local regression PASSED (11/11 exit 0):**
+  - Evidence log: `local-verification-2026-12-29T14-52-53-679Z.log`
+  - `build` (note non-blocking Vite chunk warning `552.80 kB` / `167.92 kB` gzip), `lint`, `29/29` unit tests, `db:migrate`/`db:reset`/`db:seed`, `11/11` real PostgreSQL integration suites (`announcements`, `attendance`, `auth`, `bookings`, `funds`, `hardening`, `new-flows`, `settings`, `transfers`, `vendor-qr-pay`, `wallet`), and `4/4` real Chrome suites (`64` role-screen/theme checks, `340` responsive layout checks across `320/390/768/1024/1440px`, zero 5xx, zero page errors).
+- **Remaining external/optional items:** live Google OAuth credentials, physical-phone camera over HTTPS, hosted deployment, Vite bundle code-splitting (non-blocking warning), and final submission package.

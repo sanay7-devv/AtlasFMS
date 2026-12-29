@@ -230,3 +230,8 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **Quick links**: Replaced free-text `href` from `design_reference` with an allowlisted internal `target_page` enum so navigation stays safe with ATLAS's state-based workspace router and never introduces broken paths or open redirects.
 - **Surfaces**: Dedicated `Announcements` page in `attendee`, `outsider`, `vendor`, `gate`, and `admin` workspaces, plus published targeted notices in the top-bar notification bell (`GET /api/notifications`). No Student/Attendee Home preview card.
 - **Validation & seed**: Kept `design_reference` limits (`tag` 2–16, `title` 5–70, `body` 12–200 chars). Seeded 4 clearly labeled synthetic demo notices (3 live + 1 draft).
+
+## 29 Dec 2026 — Body-less `DELETE` JSON guard & expanded E2E coverage
+
+- Allowed body-less `DELETE` requests in `server/app.ts` to omit `Content-Type: application/json` while still requiring exact `Origin` CSRF validation on all non-GET/HEAD/OPTIONS mutations (and still requiring JSON when a `DELETE` request includes a body).
+- Expanded `scripts/check-screens.cjs`, `scripts/check-bookings.cjs`, and `scripts/check-wallet.cjs` to exercise the current live UI (ClubHome, Timetable, ClubRequestRoom, ClubFunds, AdminFunds, AdminTransfers, VendorPaymentQR/Soundbox, StudentScanPay, and Announcements) rather than legacy selectors.

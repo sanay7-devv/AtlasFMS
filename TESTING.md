@@ -390,3 +390,17 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 - **PASS**: `npm run lint` — exit `0`.
 - **PASS**: `npm run build` (`typecheck` + Vite + server `tsc`) — exit `0` (`dist/web/assets/index-DLOl1kRm.js` 552.80 kB / 167.92 kB gzip; `index-CfhxboHZ.css` 92.85 kB / 16.56 kB gzip; Vite >500 kB chunk warning present).
 - **BLOCKED (sandbox DB unreachable)**: `npm run db:migrate` failed with `ETIMEDOUT 127.0.0.1:5432` before executing SQL. `tests/integration/announcements.test.ts` was updated to require `TEST_DATABASE_URL` pointing to `/pearlops_test` with guarded `ALLOW_DEMO_RESET=1` (matching `settings.test.ts`). Live DB migration, seed, integration, and Chrome screen audit remain to be run from local PowerShell.
+
+## 29 Dec 2026 — Comprehensive `verify:local` pass (all new modules)
+
+- **Evidence log:** `local-verification-2026-12-29T14-52-53-679Z.log` — **all 11 commands exited `0`**:
+  - `npm run build`: **PASS** (`dist/web/assets/index-DLOl1kRm.js` `552.80 kB` / `167.92 kB` gzip; CSS `92.85 kB` / `16.56 kB` gzip; non-blocking >500 kB chunk warning)
+  - `npm run lint`: **PASS**
+  - `npm test`: **PASS** (`29/29` unit tests, incl. announcements, funds, settings, transfer, vendor-pay)
+  - `npm run db:migrate`, `db:reset`, `db:seed`: **PASS** (all migrations on disposable `pearlops_test`)
+  - `npm run test:integration`: **PASS** (`11/11` real PostgreSQL suites: `announcements`, `attendance`, `auth`, `bookings`, `funds`, `hardening`, `new-flows`, `settings`, `transfers`, `vendor-qr-pay`, `wallet`)
+  - `npm run test:browser:bookings`: **PASS**
+  - `npm run test:browser:wallet`: **PASS** (vendor static & order QR, Soundbox overlay, student scan & pay, history, lost-response recovery, mobile widths)
+  - `npm run test:browser:attendance`: **PASS**
+  - `npm run test:browser:screens`: **PASS** (`64` role-screen/theme checks, `340` layout checks across `320/390/768/1024/1440px`, notifications, registration, role nav, session/theme persistence, guest invitation; zero 5xx / page errors)
+- **Prior failure fixed:** `server/app.ts` rejected body-less `DELETE` requests with `415 JSON_REQUIRED` (caught by `tests/integration/announcements.test.ts:182`).
