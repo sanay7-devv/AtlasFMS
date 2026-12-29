@@ -331,3 +331,62 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 - `npm run lint`: **PASS**.
 - `npm test`: **PASS** (`18/18`, `2589.57 ms`).
 - **Not run in this pass:** `npm run test:integration`, `npm run test:browser:*`, `npm run verify:local` (note: browser scripts expect Sign-In directly at `/` unless updated to click `Sign in` on the new Landing page first).
+
+
+## Account Settings, Strong Password Policy, Active Sessions & History (28 Dec 2026)
+
+- Added migration [010_account_settings_and_sessions.sql](db/migrations/010_account_settings_and_sessions.sql) (`users.bio`, `users.avatar_data_url`, `users.updated_at`, `sessions.id`, `sessions.device_label`, `sessions.last_seen_at`, indexes for active sessions and per-user audit history).
+- Verified commands in agent terminal:
+  - `npm run build` (`typecheck` server + client, Vite production build `dist/web/assets/index-BEdWzvmt.js`, server `tsc`): **PASS** (exit 0)
+  - `npm run lint` (ESLint across `server`, `client`, `tests`, vite configs): **PASS** (exit 0)
+  - `npm test` (`tests/unit/*.test.ts`): **PASS — 21/21** (includes new `tests/unit/settings.test.ts` covering strong password policy, User-Agent device summarization, and PNG/JPEG/WebP magic-byte avatar validation + SVG/spoofing/oversize rejection)
+- Not yet executed in agent sandbox:
+  - PostgreSQL connectivity check to `127.0.0.1:5432` returned `ETIMEDOUT`. Therefore `npm run db:migrate`, `npm run test:integration` (including new `tests/integration/settings.test.ts`), and browser checks against live PostgreSQL must be run in the candidate's terminal outside the sandbox.
+
+- Follow-up UI & unified history refinement (28 Dec 2026): Enlarged Settings typography, aligned `Bio / note (0/160)` label row, balanced 2-column profile facts grid, added quick-jump section bar, and expanded `GET /api/settings/history` to combine all user `audit_events`, `wallet_entries`, `coupon_redemptions`, and `event_passes` with category filter chips. `npm run build`, `npm run lint`, and `npm test` (21/21) all passed (exit 0).
+
+## 28 Dec 2026 — Full audit & `verify:local` regression pass
+
+- **Evidence log:** `local-verification-2026-12-28T14-20-26-336Z.log` — **all 11 commands exited `0`**:
+  - `npm run build`: **PASS** (`dist/web/assets/index-BcGu4g0s.js` `488.73 kB` / `152.51 kB` gzip; CSS `73.94 kB` / `13.71 kB` gzip)
+  - `npm run lint`: **PASS**
+  - `npm test`: **PASS** (`21/21` unit tests)
+  - `npm run db:migrate`, `db:reset`, `db:seed`: **PASS** (migrations `001`–`010` on disposable `pearlops_test`)
+  - `npm run test:integration`: **PASS** (`7/7` real PostgreSQL suites: `attendance`, `auth`, `bookings`, `hardening`, `new-flows`, `settings`, `wallet`)
+  - `npm run test:browser:bookings`: **PASS**
+  - `npm run test:browser:wallet`: **PASS**
+  - `npm run test:browser:attendance`: **PASS**
+  - `npm run test:browser:screens`: **PASS** (`46` role-screen/theme checks, `250` layout checks across `320/390/768/1024/1440px`, notifications, registration, role nav, session/theme persistence, guest invitation; zero 5xx / page errors)
+- **Prior failures retained for provenance:**
+  - `seed.ts` FK `0A000` on `TRUNCATE` before adding `event_slots, event_passes, fest_events`.
+  - `notifications.ts` `booking_requests.title`, `coupon_redemptions.id`, missing `status = 'published'` filter.
+  - `settings.ts` `event_passes.checked_in_at` (`503 UNAVAILABLE`), fixed to `p.checked_at`.
+  - `settings.test.ts` missing re-login after `revoke-all`.
+  - Concurrent `pearlops_test` resets caused transient `401` / `23505` failures during overlapping runs; isolated clean run passed `11/11`.
+
+### 2026-12-28 — QR Inter-Wallet Transfers verification
+- `npm run db:migrate`: **PASS** (applied `008_wallet_transfers.sql` cleanly).
+- `npm run build`: **PASS** (`dist/web/assets/index-ixlocxxt.js` `496.24 kB` / `154.24 kB` gzip; CSS `74.51 kB` / `13.84 kB` gzip).
+- `npm run lint`: **PASS**.
+- `npm test`: **PASS** (`22/22` unit tests, including new `tests/unit/transfer.test.ts`).
+- `node --env-file=.env --test --test-concurrency=1 tests/integration/transfers.test.ts`: **PASS** (real PostgreSQL: step-up password denial without QR consumption, simultaneous deadlock-free `A <-> B` transfers, balance conservation, `requestId` idempotency replay, reused & expired QR rejection, self-transfer rejection, safe admin reversal, double-reversal denial, recipient-spent `409` reversal guard, and `audit_events` trail).
+- **Retained failure history during run:**
+  1. First integration attempt failed in `server/seed.ts` (`0A000`: `Table "wallet_transfer_tokens" references "users"` on `TRUNCATE`); fixed by adding `wallet_transfers, wallet_transfer_tokens` to the explicit reset `TRUNCATE` list.
+  2. Second integration attempt failed in the test's expiry backdate SQL (`wallet_transfer_tokens_check`: `expires_at > created_at`); fixed the test to backdate both `created_at` and `expires_at`.
+
+
+## Multi-Club BITS Hyderabad Workspaces, Funds/Bills & Timetable (28 Dec 2026)
+
+- Added migration [011_clubs_funds_reimbursements.sql](db/migrations/011_clubs_funds_reimbursements.sql) (`clubs.slug`, `clubs.description`, `'cancelled'` booking status + 48h cancellation columns, `fund_requests`, `reimbursement_bills` with mandatory `fund_request_id` and PNG/JPEG/WebP/PDF data URL check).
+- Verified commands in agent terminal:
+  - `npm run build` (server + client `tsc`, Vite build `dist/web/assets/index-CoL5B1mK.js`): **PASS** (exit 0; Vite chunk > 500 kB advisory warning)
+  - `npm run lint`: **PASS** (exit 0)
+  - `npm test`: **PASS — 24/24** (includes new `tests/unit/funds.test.ts` testing 10% safe margin math & PNG/PDF/SVG/spoofed/oversized receipt validation)
+- Not run in agent sandbox: PostgreSQL at `127.0.0.1:5432` unreachable (`ETIMEDOUT`). Run `npm run db:migrate`, `npm run db:seed:clubs`, and `npm run test:integration` locally.
+
+## 29 Dec 2026 — Announcements feature verification
+
+- **PASS**: `npm test` — 29/29 unit tests passed (including 4 new tests in `tests/unit/announcements.test.ts`).
+- **PASS**: `npm run lint` — exit `0`.
+- **PASS**: `npm run build` (`typecheck` + Vite + server `tsc`) — exit `0` (`dist/web/assets/index-DLOl1kRm.js` 552.80 kB / 167.92 kB gzip; `index-CfhxboHZ.css` 92.85 kB / 16.56 kB gzip; Vite >500 kB chunk warning present).
+- **BLOCKED (sandbox DB unreachable)**: `npm run db:migrate` failed with `ETIMEDOUT 127.0.0.1:5432` before executing SQL. `tests/integration/announcements.test.ts` was updated to require `TEST_DATABASE_URL` pointing to `/pearlops_test` with guarded `ALLOW_DEMO_RESET=1` (matching `settings.test.ts`). Live DB migration, seed, integration, and Chrome screen audit remain to be run from local PowerShell.

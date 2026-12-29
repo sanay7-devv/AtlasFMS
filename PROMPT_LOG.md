@@ -194,3 +194,35 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - User requested copying the pre-sign-in coupon/ticket styles and landing page layout from `design_reference.zip` into the project.
 - Added `GET /api/public/events`, `client/Landing.tsx`, `client/landing.css`, and wired `Landing` ↔ `SignIn` (`← Home`). Verified build, lint, and 18/18 unit tests.
+
+
+## 28 Dec 2026 — Account settings, sessions & login history
+
+- **User request**: Redesign Settings across all workspaces to match `design_reference`, add password change (with strong complexity: 12+ chars, uppercase, lowercase, number, special char), editable display name and optional bio/note, PNG/JPEG/WebP profile picture upload with initials fallback, active sessions list with per-session revoke and sign-out-of-all-sessions, and login/account history.
+- **Changes**: Migration `010_account_settings_and_sessions.sql`, `server/security.ts`, `server/http.ts`, `server/settings.ts`, `server/app.ts`, `client/icons.tsx`, `client/settings.css`, `client/Settings.tsx`, `client/workspace-shell.css`, `client/main.tsx`, `tests/unit/settings.test.ts`, `tests/integration/settings.test.ts`.
+- **Verification**: `npm run build` PASS, `npm run lint` PASS, `npm test` 21/21 PASS. PostgreSQL integration tests pending candidate terminal run (sandbox `ETIMEDOUT 127.0.0.1:5432`).
+
+- **28 Dec 2026 follow-up**: User requested larger/clearer Settings UI with related items grouped together and all user transactions & activity in history across all workspaces. Fixed `Bio / note (0/160)` alignment bug seen in screenshot, increased typography scale, added 2-column balanced facts grid + quick-jump bar, and unified `audit_events`, `wallet_entries`, `coupon_redemptions`, and `event_passes` into `/api/settings/history` with category filters. Build, lint, and 21/21 unit tests passed.
+
+### 2026-12-28 — Full audit, bug fixes & 11/11 local verification pass
+- User asked to run all required tests, verify every screen, confirm frontend/backend/DB integrity with no fake data, and fix all errors.
+- Fixed real SQL bugs (`server/seed.ts`, `server/notifications.ts`, `server/events.ts` + migration `009`, `server/settings.ts`), replaced hardcoded Landing pass tiers with live `GET /api/public/events` cards, fixed mobile horizontal overflows (`320px`/`375px`), updated all four Chrome E2E scripts, fixed `tests/integration/bookings.test.ts` & `settings.test.ts`, and added `tests/integration/new-flows.test.ts`.
+- Verified `npm run verify:local` **11/11 exit 0** (`local-verification-2026-12-28T14-20-26-336Z.log`).
+
+### 2026-12-28 — QR Inter-Wallet Transfers (`/grill-me` → implemented)
+- **User request**: Design via `/grill-me` and implement inter-wallet balance transfers between students and outsiders using receiver-generated QR codes, sender password step-up confirmation, ₹1,000 per-transfer cap, ₹1,00,000 max wallet balance (no daily cap), safe admin reversal, real PostgreSQL concurrency tests, and documentation updates.
+- **Changes**: `db/migrations/008_wallet_transfers.sql`, `server/transfer-code.ts`, `server/transfers.ts`, `server/app.ts`, `server/seed.ts`, `client/Transfers.tsx`, `client/Wallet.tsx`, `client/admin-pages.css`, `client/main.tsx`, `tests/unit/transfer.test.ts`, `tests/integration/transfers.test.ts`, plus updates to `DECISIONS.md`, `TESTING.md`, `IMPLEMENTATION_STATUS.md`, and `PROMPT_LOG.md`.
+- **Verification**: `db:migrate` PASS, `build` PASS, `lint` PASS, `npm test` 22/22 PASS, `tests/integration/transfers.test.ts` PASS.
+
+
+## 28 Dec 2026 — Multi-club BITS Hyderabad workspaces, funds/bills, club pages & admin timetable
+
+- **User request**: Add 19 BITS Hyderabad Cultural clubs (1 login each), 3 full-permission admin logins sharing one workspace, fund requests & reimbursement bills (prior approved fund required, 10% safe margin hard-capped at 110%, PNG/JPEG/WebP/PDF receipts ≤1 MB), 48h booking cancellation, copy `design_reference` club pages (Home, See what's free, Request a room, Bookings, Events — excluding Guests), and upgrade Admin to the same rooms × time timetable view.
+- **Verification**: `npm run build` PASS, `npm run lint` PASS, `npm test` 24/24 PASS.
+
+## 29 Dec 2026 — Announcements feature (`/plan` + approved implementation)
+
+- Request: Add Announcements pages for Students, Attendees (Outsiders), Vendors, and Gate staff modeled on `design_reference` (`admin-announcements-screen.tsx`, `student-home-screen.tsx`), with Admin able to create/manage announcements.
+- Confirmed decisions: role-targeted checkboxes (`attendee`, `outsider`, `vendor`, `gate`), exclude `organiser`, Admin actions (create/edit/pin/publish-hide/delete), include in notification bell (no Home card), 4 synthetic seeded notices (3 live + 1 draft), `design_reference` character limits.
+- Implemented migration `013_announcements.sql`, `server/announcements.ts`, `server/notifications.ts`, `server/seed.ts`, `client/api.ts`, `client/icons.tsx`, `client/Announcements.tsx`, `client/announcements.css`, `client/main.tsx`, unit/integration tests, and `scripts/check-screens.cjs` updates.
+- Verification: `npm test` (29/29), `npm run lint`, and `npm run build` passed. PostgreSQL migration/integration blocked by sandbox `ETIMEDOUT 127.0.0.1:5432`; flagged for local run.

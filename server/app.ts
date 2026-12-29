@@ -7,17 +7,22 @@ import { z } from 'zod';
 import type { Config } from './config.ts';
 import { transaction } from './db.ts';
 import { canAccessScope, constantEqual, correctOrigin, hashPassword, hashToken, isSyntheticEmail,
-  randomToken, readCookie, validToken, verifyPassword, type Role } from './security.ts';
+  passwordPolicyError, randomToken, readCookie, summarizeDevice, validToken, verifyPassword, type Role } from './security.ts';
 import { FEST } from './seed.ts';
 import { ApiError, forbidden, principal, parse, type Principal } from './http.ts';
 import { bookingRoutes } from './bookings.ts';
 import { walletRoutes } from './wallet.ts';
 import { attendanceRoutes } from './attendance.ts';
 import { eventRoutes } from './events.ts';
+import { announcementRoutes } from './announcements.ts';
 import { notificationRoutes } from './notifications.ts';
 import { adminReadRoutes } from './admin-pages.ts';
+import { transferRoutes } from './transfers.ts';
+import { vendorPayRoutes } from './vendor-pay.ts';
+import { settingsRoutes } from './settings.ts';
+import { fundsRoutes } from './funds.ts';
 
-const accountColumns = `u.id, u.display_name AS "displayName", u.email, m.fest_id AS "festId",
+const accountColumns = `u.id, u.display_name AS "displayName", u.email, u.bio, u.avatar_data_url AS "avatarDataUrl", m.fest_id AS "festId",
   m.role, m.club_id AS "clubId", m.vendor_id AS "vendorId"`;
 const accountJoin = 'JOIN role_memberships m ON m.user_id=u.id';
 const email = z.string().trim().toLowerCase().refine(isSyntheticEmail, 'Use a fictional @example.test email');
@@ -53,30 +58,45 @@ export async function createApp(pool: pg.Pool, config: Config) {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       // Require a matching browser Origin even on login and registration; no permissive CORS.
       if (!correctOrigin(req.get('origin'), config.appOrigin)) return next(forbidden());
-      if (!req.is('application/json')) return next(new ApiError(415, 'JSON_REQUIRED', 'Use application/json.'));
+      const len = req.get('content-length');
+      const hasBody = Boolean(req.get('transfer-encoding') || (len && len !== '0'));
+      if ((req.method !== 'DELETE' || hasBody) && !req.is('application/json')) return next(new ApiError(415, 'JSON_REQUIRED', 'Use application/json.'));
     }
     next();
   });
+  app.use('/api/settings/avatar', express.json({ limit: '256kb' }));
+  app.use('/api/reimbursements', express.json({ limit: '2mb' }));
   app.use('/api', express.json({ limit: '16kb' }));
   const dummyHash = await hashPassword(randomToken());
   const oauth = config.google ? new OAuth2Client(config.google.clientId, config.google.clientSecret, config.google.redirectUri) : null;
-  async function startSession(res: Response, userId: string, previous?: string) {
+  async function startSession(req: Request, res: Response, userId: string, festId: string, previous?: string, auditLogin = true) {
     const token = randomToken();
+    const deviceLabel = summarizeDevice(req.get('user-agent'));
     await transaction(pool, async client => {
       await client.query('DELETE FROM sessions WHERE expires_at <= now()');
       if (validToken(previous)) await client.query('DELETE FROM sessions WHERE token_hash=$1',[hashToken(previous)]);
-      await client.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",
-        [hashToken(token),userId]);
+      await client.query("INSERT INTO sessions(token_hash,user_id,device_label,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')",
+        [hashToken(token),userId,deviceLabel]);
+      if (auditLogin) {
+        await client.query("INSERT INTO audit_events(fest_id,actor_id,action,entity_type,entity_id) VALUES($1,$2,'login','session',$2)",[festId,userId]);
+      }
     });
     res.cookie(SESSION, token, { ...cookieOptions(config), maxAge: SESSION_MS });
   }
   async function authenticate(req: Request, res: Response, next: NextFunction) {
     const token = readCookie(req.headers.cookie,SESSION);
     if (!validToken(token)) throw noAuth();
-    const result = await pool.query<Principal>(`SELECT ${accountColumns} FROM sessions s JOIN users u ON u.id=s.user_id
-      ${accountJoin} WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled_at IS NULL`,[hashToken(token)]);
-    if (!result.rows[0]) throw noAuth();
-    res.locals.principal = result.rows[0];
+    const tokenHash = hashToken(token);
+    const result = await pool.query<Principal & { last_seen_at: Date }>(`SELECT ${accountColumns}, s.last_seen_at FROM sessions s JOIN users u ON u.id=s.user_id
+      ${accountJoin} WHERE s.token_hash=$1 AND s.expires_at>now() AND u.disabled_at IS NULL`,[tokenHash]);
+    const row = result.rows[0];
+    if (!row) throw noAuth();
+    const { last_seen_at: lastSeenAt, ...user } = row;
+    if (Date.now() - new Date(lastSeenAt).getTime() >= 60_000) {
+      await pool.query('UPDATE sessions SET last_seen_at=now() WHERE token_hash=$1', [tokenHash]);
+    }
+    res.locals.principal = user;
+    res.locals.sessionTokenHash = tokenHash;
     next();
   }
   function allow(...roles: Role[]) {
@@ -87,6 +107,8 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.get('/api/auth/options', (_req,res) => res.json({ googleEnabled: Boolean(oauth) }));
   app.post('/api/auth/register', limiter(8, 15*60_000), async (req,res) => {
     const input = parse(registerInput,req.body);
+    const policyIssue = passwordPolicyError(input.password);
+    if (policyIssue) throw new ApiError(400,'WEAK_PASSWORD',policyIssue);
     const id = randomUUID();
     const encoded = await hashPassword(input.password);
     try {
@@ -102,7 +124,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
         throw new ApiError(409,'ACCOUNT_EXISTS','Unable to register this demo account.');
       throw error;
     }
-    await startSession(res,id,readCookie(req.headers.cookie,SESSION));
+    await startSession(req,res,id,FEST,readCookie(req.headers.cookie,SESSION),false);
     res.status(201).json({ ok: true });
   });
   app.post('/api/auth/login', limiter(30,15*60_000), async (req,res) => {
@@ -113,12 +135,26 @@ export async function createApp(pool: pg.Pool, config: Config) {
     const row = result.rows[0];
     const valid = await verifyPassword(input.password,row?.password_hash ?? dummyHash);
     if (!valid || !row) throw new ApiError(401,'INVALID_CREDENTIALS','Email or password is incorrect.');
-    await startSession(res,row.id,readCookie(req.headers.cookie,SESSION));
+    await startSession(req,res,row.id,row.festId,readCookie(req.headers.cookie,SESSION),true);
     res.json({ ok: true });
   });
   app.post('/api/auth/logout', async (req,res) => {
     const token = readCookie(req.headers.cookie,SESSION);
-    if (validToken(token)) await pool.query('DELETE FROM sessions WHERE token_hash=$1',[hashToken(token)]);
+    if (validToken(token)) {
+      const deleted = await pool.query<{ user_id: string; fest_id: string }>(
+        `DELETE FROM sessions s
+         USING role_memberships m
+         WHERE s.token_hash=$1 AND m.user_id=s.user_id
+         RETURNING s.user_id, m.fest_id`,
+        [hashToken(token)],
+      );
+      if (deleted.rows[0]) {
+        await pool.query(
+          "INSERT INTO audit_events(fest_id,actor_id,action,entity_type,entity_id) VALUES($1,$2,'logout','session',$2)",
+          [deleted.rows[0].fest_id, deleted.rows[0].user_id],
+        );
+      }
+    }
     res.clearCookie(SESSION,cookieOptions(config));
     res.json({ ok: true });
   });
@@ -160,10 +196,10 @@ export async function createApp(pool: pg.Pool, config: Config) {
       const ticket = await oauth.verifyIdToken({ idToken: tokens.id_token, audience: config.google.clientId });
       const payload = ticket.getPayload() as (ReturnType<typeof ticket.getPayload> & { nonce?: string }) | undefined;
       if (!payload || payload.sub !== config.google.subject || payload.nonce !== flow.nonce) return fail();
-      const identity = await pool.query<{ id: string }>(`SELECT u.id FROM identities i JOIN users u ON u.id=i.user_id
+      const identity = await pool.query<{ id: string; fest_id: string }>(`SELECT u.id, m.fest_id FROM identities i JOIN users u ON u.id=i.user_id
         ${accountJoin} WHERE i.provider='google' AND i.subject=$1 AND u.disabled_at IS NULL AND m.role='attendee'`,[payload.sub]);
       if (!identity.rows[0]) return fail();
-      await startSession(res,identity.rows[0].id,readCookie(req.headers.cookie,SESSION));
+      await startSession(req,res,identity.rows[0].id,identity.rows[0].fest_id,readCookie(req.headers.cookie,SESSION),true);
       return res.redirect(config.appOrigin + '/');
     } catch { return fail(); } // Never log OAuth code, token or provider response.
   });
@@ -196,8 +232,13 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api',walletRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',attendanceRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',eventRoutes(pool,authenticate,allow,config.couponKey));
+  app.use('/api',announcementRoutes(pool,authenticate,allow));
   app.use('/api',notificationRoutes(pool,authenticate));
   app.use('/api',adminReadRoutes(pool,authenticate,allow));
+  app.use('/api',transferRoutes(pool,authenticate,allow,config.couponKey));
+  app.use('/api',vendorPayRoutes(pool,authenticate,allow,config.couponKey));
+  app.use('/api',fundsRoutes(pool,authenticate,allow));
+  app.use('/api',settingsRoutes(pool,authenticate,res => res.clearCookie(SESSION,cookieOptions(config))));
   app.use('/api', (_req,res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
   app.use((error: unknown,_req: Request,res: Response,_next: NextFunction) => {
     if (error instanceof ApiError) { res.status(error.status).json({ error: { code: error.code, message: error.message } }); return; }

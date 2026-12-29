@@ -185,3 +185,48 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - Added read-only, zero-PII `GET /api/public/events` endpoint in `server/events.ts` returning only event title, category, venue, dates, capacity, remaining seats, and synthetic student/outsider fees.
 - Built `client/Landing.tsx` + `client/landing.css` matching `design_reference/components/events/{next-up-ticket,coupon-ticket}.tsx` and `landing-screen.tsx`: sticky public header, hero with perforated `NextUpTicket`, 3 perforated `CouponTicket` pass cards (`Student Pass`, `Proshow Night` marked `Best value`, `Comedy Night`), and live `Events & shows` line-up table.
 - Wired `Landing` ↔ `SignIn` state toggle in `client/main.tsx` with `← Home` button on the Sign-In top bar and pre-selected `Student` / `Outsider` account type hints when clicking a pass card.
+
+
+## Account settings, avatar storage, strong password policy, and session management (28 Dec 2026)
+
+- **Settings UI parity**: Replaced the compact Settings card in [client/main.tsx](client/main.tsx) with a dedicated [client/Settings.tsx](client/Settings.tsx) + [client/settings.css](client/settings.css) screen modeled on `design_reference/components/screens/settings-screen.tsx` and applied across all six workspaces (`attendee`, `outsider`, `organiser`, `vendor`, `gate`, `admin`).
+- **Editable personal profile only**: Per candidate choice, users edit `displayName`, optional `bio` (max 160 chars), and `avatarDataUrl`. Club/vendor/fest names remain admin-controlled to preserve booking uniqueness and record integrity.
+- **Avatar storage & hardening**: Client auto-crops and resizes uploads to 256×256 PNG/JPEG/WebP under 190 KB data URL. Server mounts a route-specific `256kb` JSON parser on `/api/settings/avatar` only (leaving global `/api` at `16kb`) and validates magic bytes server-side. SVG uploads are explicitly rejected to avoid XSS. No external object storage required (₹0 budget).
+- **Password policy**: Enforces 12–128 chars with at least one uppercase letter, one lowercase letter, one number, and one special character on both `/api/settings/password` and `/api/auth/register`. Login remains lenient on character classes so existing accounts can sign in. Changing password revokes other active sessions by default (toggleable).
+- **Session management without exposing hashes**: Added UUID `sessions.id` so clients can revoke specific devices via `POST /api/settings/sessions/:id/revoke` without ever returning `token_hash` or raw tokens. Only concise parsed `device_label` strings (e.g. `Chrome on Windows`) are stored rather than raw `User-Agent` headers.
+- **Account/login history**: Uses existing `audit_events` scoped strictly to `actor_id` and `fest_id` for `register`, `login`, `logout`, `logout_all`, `session_revoked`, `sessions_revoked_others`, `password_changed`, `profile_updated`, `avatar_updated`, and `avatar_removed`.
+
+- Follow-up (28 Dec 2026): Unified `GET /api/settings/history` across `audit_events`, `wallet_entries`, `coupon_redemptions`, and `event_passes` (deduplicating wallet/redemption audit entries already represented with integer-paise amounts) and added category filters (`All`, `Transactions`, `Events`, `Account & logins`, `Other activity`).
+
+## 28 Dec 2026 — Audit & full verification pass
+
+- Replaced hardcoded Landing pass tiers (`Day Pass`, `Two-Day Pass`, `All-Access Pass`) with live `buildAccessCards(events)` sourced from `GET /api/public/events` so every public claim matches real PostgreSQL data.
+- Added additive migration `009_event_pass_checkin_idempotency.sql` (`checked_request_id` on `event_passes`) so `/gate/show-checkin` matches main-gate idempotent retry behavior.
+- Enforced `clock_timestamp() >= e.ends_at` expiry on `/gate/show-verify` and `/gate/show-checkin`.
+- Kept `pearlops_dev` non-destructive (migrations applied cleanly); `verify:local` resets only disposable `pearlops_test`.
+
+## 28 Dec 2026 — QR Inter-Wallet Transfers (`TRF1:` + step-up password + safe admin reversal)
+
+- **Scope:** Optional innovation settled via `/grill-me`: both `attendee` (student) and `outsider` can send and receive mock wallet funds freely within the same fest; self-transfers are blocked.
+- **Token security:** Receiver generates a 5-minute, single-use `TRF1:` token ([server/transfer-code.ts](server/transfer-code.ts)), encrypted at rest with AES-256-GCM under distinct AAD `atlas:transfer:v1:<id>` and looked up only by SHA-256 hash. Raw tokens are never logged.
+- **Step-up auth & limits:** Outgoing transfers (`POST /api/wallet/transfers/send`) require the sender's account password verified against scrypt (rate-limited at 20 per 15 min) before taking locks or consuming the QR. Limits: `₹1`–`₹1,000` (`100`–`100000` paise) per transfer, no daily cap, and `₹1,00,000` (`10000000` paise) recipient wallet ceiling.
+- **Deadlock-free atomicity:** Both `send` and admin `reverse` always lock wallet rows in sorted `user_id` order (`ORDER BY user_id ASC FOR UPDATE`), enforce `requestId` idempotency, and write double-entry `wallet_entries` rows (`transfer_out`, `transfer_in`, `transfer_reversal_out`, `transfer_reversal_in`).
+- **Safe admin reversal:** `POST /api/admin/transfers/:id/reverse` reverses a completed transfer at most once and fails safely with `409` if the recipient no longer has enough balance (never pushes any wallet negative) or if the sender would exceed `₹1,00,000`. All lifecycle events are recorded in `audit_events`.
+- **Schema:** Added additive migration [008_wallet_transfers.sql](db/migrations/008_wallet_transfers.sql) and updated `server/seed.ts` disposable reset `TRUNCATE` list to include `wallet_transfers` and `wallet_transfer_tokens`.
+
+
+## Multi-Club Workspaces, Funds/Bills, 48h Cancellation & Timetable (28 Dec 2026)
+
+- **19 Cultural Clubs + 3 Admin logins** (`server/seed-clubs.ts`): Added all 19 BITS Hyderabad Cultural clubs (AMP, Cypher, Designers Anonymous, Journalism Club, Swaranjali, E-Sports, Fashion Club, Music Club, Movie Club, Comedy Club, Quiz Club, Hindi Tarang, Paradox, Shades, ELAS, Crimson Curtain, Gourmet, Photog, SAFL) with 1 synthetic `@example.test` login each, plus `admin-venues@example.test` and `admin-finance@example.test` sharing the single Admin workspace.
+- **Funds & Reimbursements** (`server/funds.ts`): Mandatory prior `approved`/`disbursed` fund request for every bill. Uses `FOR UPDATE` row lock on `fund_requests` to enforce the **10% safe margin** atomically (flags `within_margin=true` between 100%–110%, hard-blocks above 110%). Receipts accept PNG/JPEG/WebP/PDF up to 1 MB verified by magic bytes; SVG explicitly rejected. Route-specific `2mb` JSON limit mounted only on `/api/reimbursements`.
+- **Booking cancellation (48h rule)**: Clubs can cancel `pending` bookings anytime and `approved` bookings ≥48 hours prior to `starts_at` (`POST /api/bookings/:id/cancel`).
+- **Club pages ported from `design_reference` (no Guests)**: Home (`ClubHome.tsx`), See what's free (`Timetable.tsx`), Request a room (`ClubRequestRoom.tsx` with live `/api/bookings/check` conflict suggestions), Bookings (with cancel control), Events (existing `EventProposals`), and Funds & bills (`ClubFunds.tsx`).
+- **Admin Timetable**: Reuses the same Day/Week vertical rooms-as-columns × time-grid `Timetable.tsx` component across all clubs with side-by-side clash lanes.
+
+## 29 Dec 2026 — Announcements feature decisions
+
+- **Audiences & roles**: Role-targeted checkboxes (`attendee`, `outsider`, `vendor`, `gate`), defaulting to all 4. Club organisers (`organiser`) excluded per explicit scope confirmation.
+- **Admin actions**: Create, Edit, Pin to top, Publish/Hide (draft), and Delete, all audited in `audit_events` inside PostgreSQL transactions.
+- **Quick links**: Replaced free-text `href` from `design_reference` with an allowlisted internal `target_page` enum so navigation stays safe with ATLAS's state-based workspace router and never introduces broken paths or open redirects.
+- **Surfaces**: Dedicated `Announcements` page in `attendee`, `outsider`, `vendor`, `gate`, and `admin` workspaces, plus published targeted notices in the top-bar notification bell (`GET /api/notifications`). No Student/Attendee Home preview card.
+- **Validation & seed**: Kept `design_reference` limits (`tag` 2–16, `title` 5–70, `body` 12–200 chars). Seeded 4 clearly labeled synthetic demo notices (3 live + 1 draft).

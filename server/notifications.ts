@@ -31,13 +31,13 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
     if (u.role === 'admin') {
       const pending = await pool.query<{
         id: string;
-        title: string;
+        purpose: string;
         club_name: string;
         venue_name: string;
         starts_at: Date;
         created_at: Date;
       }>(
-        `SELECT r.id, r.title, c.name AS club_name, v.name AS venue_name, r.starts_at, r.created_at
+        `SELECT r.id, r.purpose, c.name AS club_name, v.name AS venue_name, r.starts_at, r.created_at
          FROM booking_requests r
          JOIN clubs c ON c.id = r.club_id
          JOIN venues v ON v.id = r.venue_id
@@ -50,7 +50,7 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
         items.push({
           id: `booking-pending-${row.id}`,
           title: `${row.club_name} requested ${row.venue_name}`,
-          detail: `${row.title} · ${istShort(row.starts_at)}`,
+          detail: `${row.purpose} · ${istShort(row.starts_at)}`,
           tone: 'warning',
           targetPage: 'requests',
           createdAt: row.created_at.toISOString(),
@@ -59,13 +59,13 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
     } else if (u.role === 'organiser' && u.clubId) {
       const decided = await pool.query<{
         id: string;
-        title: string;
+        purpose: string;
         status: 'pending' | 'approved' | 'rejected';
         venue_name: string;
         starts_at: Date;
         updated_at: Date;
       }>(
-        `SELECT r.id, r.title, r.status, v.name AS venue_name, r.starts_at, COALESCE(r.decided_at, r.created_at) AS updated_at
+        `SELECT r.id, r.purpose, r.status, v.name AS venue_name, r.starts_at, COALESCE(r.decided_at, r.created_at) AS updated_at
          FROM booking_requests r
          JOIN venues v ON v.id = r.venue_id
          WHERE r.fest_id = $1 AND r.club_id = $2
@@ -82,7 +82,7 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
               : row.status === 'rejected'
                 ? `Rejected: ${row.venue_name}`
                 : `Pending: ${row.venue_name}`,
-          detail: `${row.title} · ${istShort(row.starts_at)}`,
+          detail: `${row.purpose} · ${istShort(row.starts_at)}`,
           tone: row.status === 'approved' ? 'success' : row.status === 'rejected' ? 'danger' : 'warning',
           targetPage: 'requests',
           createdAt: row.updated_at.toISOString(),
@@ -98,7 +98,7 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
       }>(
         `SELECT id, title, venue_name, starts_at, (starts_at <= now()) AS started
          FROM fest_events
-         WHERE fest_id = $1 AND starts_at <= now() + interval '6 hours' AND ends_at > now()
+         WHERE fest_id = $1 AND status = 'published' AND starts_at <= now() + interval '6 hours' AND ends_at > now()
          ORDER BY starts_at ASC
          LIMIT 8`,
         [u.festId],
@@ -149,7 +149,7 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
         amount_paise: number;
         redeemed_at: Date;
       }>(
-        `SELECT id, amount_paise, redeemed_at
+        `SELECT coupon_id::text AS id, amount_paise, redeemed_at
          FROM coupon_redemptions
          WHERE fest_id = $1 AND vendor_id = $2
          ORDER BY redeemed_at DESC
@@ -159,7 +159,7 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
       for (const row of sales.rows) {
         items.push({
           id: `sale-${row.id}`,
-          title: `Coupon redeemed · ₹${Math.round(row.amount_paise / 100)}`,
+          title: `Coupon redeemed · ₹${(row.amount_paise / 100).toFixed(2)}`,
           detail: `Recorded at ${istShort(row.redeemed_at)}`,
           tone: 'success',
           targetPage: 'sales',
@@ -177,7 +177,7 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
       }>(
         `SELECT id, title, category, venue_name, starts_at, (starts_at <= now()) AS started
          FROM fest_events
-         WHERE fest_id = $1 AND starts_at <= now() + interval '6 hours' AND ends_at > now()
+         WHERE fest_id = $1 AND status = 'published' AND starts_at <= now() + interval '6 hours' AND ends_at > now()
          ORDER BY starts_at ASC
          LIMIT 6`,
         [u.festId],
@@ -190,6 +190,36 @@ export function notificationRoutes(pool: pg.Pool, authenticate: RequestHandler) 
           tone: row.started ? 'success' : 'info',
           targetPage: row.category === 'proshow' ? 'proshow' : row.category === 'comedy' ? 'comedy' : 'gate',
           createdAt: row.starts_at.toISOString(),
+        });
+      }
+    }
+
+    if (u.role === 'attendee' || u.role === 'outsider' || u.role === 'vendor' || u.role === 'gate') {
+      const notices = await pool.query<{
+        id: string;
+        tag: string;
+        title: string;
+        tone: 'info' | 'highlight' | 'warning';
+        pinned: boolean;
+        published_at: Date | null;
+        updated_at: Date;
+      }>(
+        `SELECT id, tag, title, tone, pinned, published_at, updated_at
+         FROM announcements
+         WHERE fest_id = $1 AND published = true AND $2 = ANY(target_roles)
+         ORDER BY pinned DESC, COALESCE(published_at, updated_at) DESC
+         LIMIT 5`,
+        [u.festId, u.role],
+      );
+      for (const row of notices.rows) {
+        const when = row.published_at ?? row.updated_at;
+        items.push({
+          id: `announcement-${row.id}`,
+          title: row.pinned ? `Pinned: ${row.title}` : row.title,
+          detail: `${row.tag} · ${istShort(when)}`,
+          tone: row.tone === 'warning' ? 'warning' : 'info',
+          targetPage: 'announcements',
+          createdAt: when.toISOString(),
         });
       }
     }

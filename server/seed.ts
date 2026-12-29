@@ -31,7 +31,7 @@ export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubj
       const db = await client.query('SELECT current_database() AS name');
       if (!/^pearlops_(dev|test)$/.test(db.rows[0].name) || process.env.NODE_ENV === 'production' ||
           process.env.ALLOW_DEMO_RESET !== '1') throw new Error('Demo reset refused');
-      await client.query('TRUNCATE checkins, entry_passes, guests, coupon_redemptions, wallet_entries, coupons, wallets, booking_requests, venues, audit_events, oauth_states, sessions, identities, role_memberships, users, clubs, vendors, fests RESTART IDENTITY');
+      await client.query('TRUNCATE announcements, reimbursement_bills, fund_requests, event_slots, event_passes, fest_events, checkins, entry_passes, guests, vendor_payments, vendor_payment_qrs, wallet_transfers, wallet_transfer_tokens, coupon_redemptions, wallet_entries, coupons, wallets, booking_requests, venues, audit_events, oauth_states, sessions, identities, role_memberships, users, clubs, vendors, fests RESTART IDENTITY');
     }
     await client.query(`INSERT INTO fests(id,name,starts_at,ends_at)
       VALUES($1,'ATLAS Demo Fest',date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata',
@@ -52,6 +52,87 @@ export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubj
       const role: Role = user.role;
       await client.query('INSERT INTO role_memberships(user_id,fest_id,role,club_id,vendor_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id) DO NOTHING',
         [user.id,FEST,role,role === 'organiser' ? CLUB : null,role === 'vendor' ? VENDOR : null]);
+    }
+    const adminUserId = demoUsers.find(u => u.role === 'admin')!.id;
+    const demoAnnouncements: {
+      id: string;
+      tag: string;
+      title: string;
+      body: string;
+      tone: 'info' | 'highlight' | 'warning';
+      targetRoles: string[];
+      targetPage: string | null;
+      pinned: boolean;
+      published: boolean;
+    }[] = [
+      {
+        id: '00000000-0000-4000-8000-000000000301',
+        tag: 'Schedule',
+        title: 'Demo: Main stage doors open 30 min early',
+        body: 'Synthetic notice: keep your entry QR ready before joining the queue at Main Gate.',
+        tone: 'highlight',
+        targetRoles: ['attendee', 'outsider', 'vendor', 'gate'],
+        targetPage: 'events',
+        pinned: true,
+        published: true,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000302',
+        tag: 'Wallet',
+        title: 'Demo: Cashless stall QR payments are live',
+        body: 'Synthetic notice: top up mock balance and scan stall QR codes for instant confirmation.',
+        tone: 'info',
+        targetRoles: ['attendee', 'outsider', 'vendor'],
+        targetPage: 'wallet',
+        pinned: false,
+        published: true,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000303',
+        tag: 'Gate ops',
+        title: 'Demo: Check lane signage during peak entry',
+        body: 'Synthetic notice: verify student/outsider entry passes separately from proshow QR codes.',
+        tone: 'warning',
+        targetRoles: ['gate'],
+        targetPage: 'gate',
+        pinned: false,
+        published: true,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000304',
+        tag: 'Lost & found',
+        title: 'Demo draft: Blue bottle at the info desk',
+        body: 'Synthetic draft notice: only visible to fest admins until published.',
+        tone: 'info',
+        targetRoles: ['attendee', 'outsider'],
+        targetPage: null,
+        pinned: false,
+        published: false,
+      },
+    ];
+    for (const notice of demoAnnouncements) {
+      await client.query(
+        `INSERT INTO announcements (
+           id, fest_id, author_id, tag, title, body, tone, target_roles, target_page, pinned, published, published_at
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10, $11,
+           CASE WHEN $11 THEN now() ELSE NULL END
+         )
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          notice.id,
+          FEST,
+          adminUserId,
+          notice.tag,
+          notice.title,
+          notice.body,
+          notice.tone,
+          notice.targetRoles,
+          notice.targetPage,
+          notice.pinned,
+          notice.published,
+        ],
+      );
     }
     if (options.googleSubject) {
       // Explicit administrative provisioning only; never link based on a Google email.

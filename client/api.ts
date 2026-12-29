@@ -1,10 +1,16 @@
 export class RequestError extends Error {
   constructor(public status:number,message:string,public code?:string){super(message);}
 }
-export async function api<T>(path:string,body?:unknown):Promise<T>{
-  const init:RequestInit=body===undefined?{credentials:'same-origin'}:{
-    method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
-  };
+export async function api<T>(path:string,body?:unknown,method?:'GET'|'POST'|'PATCH'|'DELETE'):Promise<T>{
+  const resolvedMethod=method??(body===undefined?'GET':'POST');
+  const init:RequestInit=resolvedMethod==='GET'||resolvedMethod==='DELETE'&&body===undefined
+    ?{method:resolvedMethod,credentials:'same-origin'}
+    :{
+      method:resolvedMethod,
+      credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body??{}),
+    };
   let response:Response,data;
   try{
     response=await fetch('/api'+path,{...init,signal:AbortSignal.timeout(15_000)});

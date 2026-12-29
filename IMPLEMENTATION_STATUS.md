@@ -243,3 +243,61 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - **Sample Pearl '27 seed:** Added standalone idempotent `server/seed-pearl27.ts` (`npm run db:seed:pearl27`) with all 9 venues (`GRD`, `AUD`, `OAT`, `SR1`, `LH1`, `LH2`, `LAB`, `GAL`, `STL`) and all 23 schedule items across 19–21 Feb 2027 (IST), all tagged `is_sample = true` with matching approved `booking_requests` and `event_slots`. Existing `server/seed.ts` and `pearlops_test` fixture counts remain untouched so existing automated booking tests are preserved. Pearl 2024 prize pools are not labelled as 2027 prizes.
 - **UI:** Added `EventProposals` in `client/Events.tsx` wired into `organiser` and `admin` navigation in `client/main.tsx`, plus `Sample data` badges/notes in `client/Events.tsx` and `client/Landing.tsx`.
 - **Verification:** `npm run build` (`466.03 kB` / `147.05 kB` gzip JS; `62.06 kB` / `12.02 kB` gzip CSS), `npm run lint`, and `npm test` (18/18) all passed (exit `0`). **Pending (DB blocked in sandbox):** `npm run db:seed:pearl27` failed with `ETIMEDOUT 127.0.0.1:5432` from the restricted sandbox; run `npm run db:seed:pearl27` in candidate PowerShell to apply migration `008` and seed the Sample Pearl '27 data into `pearlops_dev`. Integration/concurrency tests for multi-slot proposal approval remain to be added.
+
+
+## Account settings & session management checkpoint (28 Dec 2026)
+
+- **Status**: Code complete & unit/lint/build verified; **real PostgreSQL integration + browser verification pending** (sandbox DB unreachable: `ETIMEDOUT 127.0.0.1:5432`).
+- **Implemented**:
+  - Migration `db/migrations/010_account_settings_and_sessions.sql`
+  - Security helpers in `server/security.ts` (`passwordRuleChecks`, `passwordPolicyError`, `summarizeDevice`, `validateAvatarDataUrl`)
+  - API router in `server/settings.ts` mounted in `server/app.ts` (profile, avatar, password change, sessions list/revoke/revoke-others/revoke-all, activity history)
+  - Full `design_reference`-inspired `client/Settings.tsx` + `client/settings.css` wired into all workspaces (`attendee`, `outsider`, `organiser`, `vendor`, `gate`, `admin`), with avatar rendering in topbar profile trigger
+  - Unit tests `tests/unit/settings.test.ts` (3 new tests) and PostgreSQL integration test `tests/integration/settings.test.ts`
+- **Verified**: `npm run build` exit 0, `npm run lint` exit 0, `npm test` 21/21 pass.
+- **Next step**: Run `npm run db:migrate`, `npm run test:integration`, and live browser check of Settings across workspaces in local terminal where PostgreSQL is reachable.
+
+- Follow-up (28 Dec 2026): Settings typography/layout polish (fixed `Bio / note` label alignment, 2-column facts grid, larger readable scale, quick-jump section bar) and full unified transactions + activity history across all workspaces. `npm run build`, `npm run lint`, `npm test` (21/21) PASS.
+
+## 28 Dec 2026 — Full verification pass & bug fixes (`ui-redesign`)
+
+- **Fixed real backend/DB bugs:**
+  - `server/seed.ts`: added `event_slots, event_passes, fest_events` to guarded `TRUNCATE` list (resolved FK `0A000` error during test resets).
+  - `server/notifications.ts`: fixed `r.title` → `r.purpose` (`booking_requests`), `id` → `coupon_id::text AS id` (`coupon_redemptions`), added `status = 'published'` filter on `fest_events` (prevented unpublished proposal leak), and formatted exact paise (`toFixed(2)`).
+  - `server/events.ts` + `db/migrations/009_event_pass_checkin_idempotency.sql`: persisted `checked_request_id` for idempotent `/gate/show-checkin` retries, enforced `clock_timestamp() >= e.ends_at` expiry check on show verification/check-in, and scoped `event_slots` query to returned event IDs.
+  - `server/settings.ts`: fixed `p.checked_in_at` → `p.checked_at` on `GET /api/settings/history` (resolved `503 UNAVAILABLE`).
+- **Fixed frontend / test-alignment bugs:**
+  - `client/Landing.tsx`: removed hardcoded Day/Two-Day/All-Access pass tiers (no backend purchase table/flow) and replaced them with live `buildAccessCards(events)` driven directly by `GET /api/public/events`.
+  - `client/main.tsx`: fixed outsider registration heading and surfaced `/api/notifications` errors in the bell popover instead of swallowing them.
+  - `client/styles.css` & `client/workspace-shell.css`: fixed mobile horizontal overflow at `320px` (sign-in) and `375px` (`.topbar-right` wrapping + scrollable `.bottom-tabs`).
+  - Updated `tests/integration/bookings.test.ts` (`festDays: 3`), `tests/integration/settings.test.ts` (re-login after `revoke-all`), added `tests/integration/new-flows.test.ts`, and updated all four Chrome scripts (`check-bookings.cjs`, `check-wallet.cjs`, `check-attendance.cjs`, `check-screens.cjs`) for the Landing page, split Sign-In, bottom-tab short labels, inline `Settings` theme radios, disposable DB reset, and 5xx detection.
+- **Full local regression PASSED (11/11 exit 0):**
+  - Evidence log: `local-verification-2026-12-28T14-20-26-336Z.log`
+  - `build`, `lint`, `21/21` unit tests, `db:migrate` (`001`–`010`), `db:reset`, `db:seed`, `7/7` real PostgreSQL integration suites, and `4/4` real Chrome suites (`46` role-screen/theme checks, `250` responsive layout checks across `320/390/768/1024/1440px`, zero 5xx responses, zero page exceptions).
+- **Still external/unverified:** live Google OAuth credentials, physical-phone camera over HTTPS, hosted deployment, and final submission package.
+
+## QR Inter-Wallet Transfers (`2026-12-28`)
+- Added `db/migrations/008_wallet_transfers.sql`, `server/transfer-code.ts`, `server/transfers.ts` (mounted in `server/app.ts`), `client/Transfers.tsx` (embedded in `Wallet.tsx` and added as `Transfers` in Admin nav in `client/main.tsx`), `client/admin-pages.css` transfer styles, `tests/unit/transfer.test.ts`, and `tests/integration/transfers.test.ts`.
+- Verified `db:migrate`, `build`, `lint`, `22/22` unit tests, and `transfers.test.ts` on real PostgreSQL. Full `npm run test:integration` result logged when complete.
+
+
+## Multi-club BITS Hyderabad, funds/bills & timetable checkpoint (28 Dec 2026)
+
+- **Status**: Code complete; `npm run build`, `npm run lint`, and `npm test` (24/24) **PASS**. Live PostgreSQL migration, `db:seed:clubs`, and integration verification pending local run (sandbox DB unreachable).
+- **Added**: Migration `011`, `server/funds.ts`, `server/seed-clubs.ts`, availability/conflict-check/48h-cancel routes in `server/bookings.ts`, `client/Timetable.tsx`, `client/ClubHome.tsx`, `client/ClubRequestRoom.tsx`, `client/ClubFunds.tsx`, `client/AdminFunds.tsx`, `client/club.css`, `client/timetable.css`, and `tests/unit/funds.test.ts`.
+
+## 29 Dec 2026 — Announcements feature checkpoint
+
+- **Status**: Code complete; `npm test` (29/29), `npm run lint`, and `npm run build` **PASS** (exit `0`). Live PostgreSQL migration (`013_announcements.sql`), `db:seed`, `test:integration`, and Chrome screen audit remain **pending local run** because PostgreSQL `127.0.0.1:5432` returned `ETIMEDOUT` in the sandbox.
+- **Added**:
+  - `db/migrations/013_announcements.sql`
+  - `server/announcements.ts` (mounted in `server/app.ts`)
+  - `client/Announcements.tsx` & `client/announcements.css` (wired into `attendee`, `outsider`, `vendor`, `gate`, `admin` in `client/main.tsx`)
+  - `tests/unit/announcements.test.ts` (4 unit tests) and `tests/integration/announcements.test.ts`
+- **Updated**:
+  - `server/seed.ts` (added `announcements` to guarded `TRUNCATE`, seeded 4 synthetic demo notices: 3 live + 1 draft)
+  - `server/notifications.ts` (published targeted announcements included in top-bar bell popover)
+  - `client/api.ts` (optional `method` parameter for `PATCH` / `DELETE`)
+  - `client/icons.tsx` (`MegaphoneIcon`, `PinIcon`, `EditIcon`)
+  - `scripts/check-screens.cjs` (added `Announcements` nav entries & fixtures)
+- **Next step**: Run `npm run db:migrate`, `npm run db:seed`, `npm run test:integration`, and `npm run test:browser:screens` in local PowerShell with Docker PostgreSQL running.
