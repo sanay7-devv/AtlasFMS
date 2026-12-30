@@ -13,6 +13,7 @@ import {
   CalendarIcon,
   ChartIcon,
   ChevronDownIcon,
+  CloseIcon,
   EyeIcon,
   EyeOffIcon,
   GoogleIcon,
@@ -22,6 +23,7 @@ import {
   InboxIcon,
   LogOutIcon,
   MegaphoneIcon,
+  MoreHorizontalIcon,
   ReceiptIcon,
   ScanIcon,
   SearchIcon,
@@ -37,10 +39,11 @@ import {
 import { applyMode, applyTheme, readMode, readTheme } from './appearance';
 import { BookingRequests } from './Bookings';
 import { Wallet } from './Wallet';
-import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
+import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory } from './Attendance';
 import { EventsCatalog, EventProposals, ShowGateCheckin } from './Events';
 import { Landing } from './Landing';
 import { StudentHome } from './StudentHome';
+import { AdminHome } from './AdminHome';
 import { AdminAttendance, AdminAudit, AdminRooms, AdminSales } from './AdminPages';
 import { AdminTransfers } from './Transfers';
 import { VendorPaymentQR, VendorPaymentsHistory } from './VendorSoundbox';
@@ -106,6 +109,7 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'announcements', label: 'Announcements', shortLabel: 'Notices', icon: () => <MegaphoneIcon /> },
   ],
   admin: [
+    { page: 'home', label: 'Home', shortLabel: 'Home', icon: () => <HomeIcon /> },
     { page: 'venues', label: 'Venue timetable', shortLabel: 'Timetable', icon: () => <CalendarIcon /> },
     { page: 'requests', label: 'Approvals', shortLabel: 'Approvals', icon: () => <InboxIcon /> },
     { page: 'admin-funds', label: 'Funds & bills', shortLabel: 'Funds', icon: () => <WalletIcon /> },
@@ -117,11 +121,10 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'admin-rooms', label: 'Rooms & venues', shortLabel: 'Rooms', icon: () => <StoreIcon /> },
     { page: 'guests', label: 'Guests & logistics', shortLabel: 'Guests', icon: () => <GuestIcon /> },
     { page: 'admin-audit', label: 'Audit log', shortLabel: 'Audit', icon: () => <HistoryIcon /> },
-    { page: 'dashboard', label: 'Fest overview', shortLabel: 'Metrics', icon: () => <ChartIcon /> },
     { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
   ],
 };
-const defaultPage: Record<Role, Page> = { attendee: 'home', outsider: 'home', organiser: 'home', vendor: 'scan', gate: 'gate', admin: 'requests' };
+const defaultPage: Record<Role, Page> = { attendee: 'home', outsider: 'home', organiser: 'home', vendor: 'scan', gate: 'gate', admin: 'home' };
 
 const demoDesks: { role: Role; label: string; subtitle: string }[] = [
   { role: 'attendee', label: 'Student', subtitle: 'Wallet, coupons & entry pass' },
@@ -312,32 +315,42 @@ function Workspace({
   const [alertsError, setAlertsError] = useState('');
   const [bellOpen, setBellOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const navigation = roleNavigation[user.role];
-  const activeItem =
-    page === 'settings'
-      ? { page: 'settings' as Page, label: 'Settings', shortLabel: 'Settings', icon: () => <SettingsIcon /> }
-      : (navigation.find(item => item.page === page) ?? navigation[0]!);
+  const settingsItem: NavigationItem = { page: 'settings', label: 'Settings', shortLabel: 'Settings', icon: () => <SettingsIcon /> };
+  const allBottomItems = [...navigation, settingsItem];
+  const hasMoreTab = allBottomItems.length > 5;
+  const primaryBottomItems = hasMoreTab ? allBottomItems.slice(0, 4) : allBottomItems;
+  const overflowBottomItems = hasMoreTab ? allBottomItems.slice(4) : [];
+  const activeInMore = overflowBottomItems.some(item => item.page === page);
+  const activeItem = page === 'settings' ? settingsItem : (navigation.find(item => item.page === page) ?? navigation[0]!);
 
   useEffect(() => {
     setPage(defaultPage[user.role]);
     setSearchQuery('');
     setBellOpen(false);
     setProfileOpen(false);
+    setMobileSearchOpen(false);
+    setMoreOpen(false);
   }, [user.id, user.role]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === '/' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
-        document.getElementById('workspace-search')?.focus();
+        setMobileSearchOpen(true);
+        requestAnimationFrame(() => document.getElementById('workspace-search')?.focus());
       } else if (e.key === 'Escape') {
         setBellOpen(false);
         setProfileOpen(false);
+        setMoreOpen(false);
+        if (!searchQuery) setMobileSearchOpen(false);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [searchQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -372,6 +385,7 @@ function Workspace({
   function navigate(next: Page) {
     setBellOpen(false);
     setProfileOpen(false);
+    setMoreOpen(false);
     if (next === 'people') { void openPeople(); return; }
     setPage(next); setError('');
   }
@@ -396,6 +410,17 @@ function Workspace({
     const festStatus = <p role="status">{workspaceError ? 'Fest information unavailable. Retry workspace.' : 'Loading fest information.'}</p>;
     switch (page) {
       case 'home':
+        if (user.role === 'admin') {
+          return (
+            <AdminHome
+              displayName={user.displayName}
+              festName={fest?.name ?? "ATLAS '27"}
+              searchQuery={searchQuery}
+              onNavigate={target => navigate(target)}
+              onControlsChanged={() => setWorkspaceRetry(n => n + 1)}
+            />
+          );
+        }
         if (user.role === 'organiser') {
           return (
             <ClubHome
@@ -430,7 +455,16 @@ function Workspace({
       case 'proshow': return <ShowGateCheckin category="proshow"/>;
       case 'comedy': return <ShowGateCheckin category="comedy"/>;
       case 'attendance': return <GateHistory/>;
-      case 'dashboard': return <Dashboard onControlsChanged={() => setWorkspaceRetry(n => n + 1)}/>;
+      case 'dashboard':
+        return (
+          <AdminHome
+            displayName={user.displayName}
+            festName={fest?.name ?? "ATLAS '27"}
+            searchQuery={searchQuery}
+            onNavigate={target => navigate(target)}
+            onControlsChanged={() => setWorkspaceRetry(n => n + 1)}
+          />
+        );
       case 'admin-sales': return <AdminSales searchQuery={searchQuery}/>;
       case 'admin-transfers': return <AdminTransfers searchQuery={searchQuery}/>;
       case 'admin-attendance': return <AdminAttendance searchQuery={searchQuery}/>;
@@ -515,7 +549,7 @@ function Workspace({
       </div>
     </aside>
     <div className="main-area">
-      <header className="workspace-header-v2">
+      <header className="workspace-header-v2" data-search-open={mobileSearchOpen || searchQuery.length > 0}>
         <div className="topbar-title-block">
           <div className="topbar-brand-mobile"><Brand/></div>
           <strong className="topbar-page-title">{activeItem.label}</strong>
@@ -532,7 +566,32 @@ function Workspace({
               aria-label="Search workspace"
             />
             <kbd className="topbar-search-kbd" aria-hidden="true">/</kbd>
+            <button
+              type="button"
+              className="topbar-search-close"
+              aria-label="Close search"
+              onClick={() => { setSearchQuery(''); setMobileSearchOpen(false); }}
+            >
+              <CloseIcon width={16} height={16} />
+            </button>
           </div>
+          <button
+            type="button"
+            className="topbar-icon-btn topbar-search-toggle"
+            aria-label={mobileSearchOpen ? 'Close search' : 'Search workspace'}
+            aria-expanded={mobileSearchOpen || searchQuery.length > 0}
+            onClick={() => {
+              const next = !(mobileSearchOpen || searchQuery.length > 0);
+              setBellOpen(false);
+              setProfileOpen(false);
+              setMoreOpen(false);
+              setMobileSearchOpen(next);
+              if (next) requestAnimationFrame(() => document.getElementById('workspace-search')?.focus());
+              else setSearchQuery('');
+            }}
+          >
+            <SearchIcon width={18} height={18} />
+          </button>
           <ThemeToggleButton />
           <div className="topbar-menu-wrap">
             <button
@@ -540,38 +599,46 @@ function Workspace({
               className="topbar-bell-btn"
               aria-label={`Notifications (${alerts.length})`}
               aria-expanded={bellOpen}
-              onClick={() => { setBellOpen(v => !v); setProfileOpen(false); }}
+              onClick={() => { setBellOpen(v => !v); setProfileOpen(false); setMoreOpen(false); }}
             >
               <BellIcon width={18} height={18} />
               {alerts.length > 0 && <span className="topbar-bell-badge">{alerts.length}</span>}
             </button>
             {bellOpen && (
-              <div className="topbar-popover" role="region" aria-label="Notifications">
-                <div className="popover-head">
-                  <span>Notifications</span>
-                  <span className="muted">{alerts.length} live</span>
-                </div>
-                {alertsError ? (
-                  <p className="popover-empty error" role="alert">{alertsError}</p>
-                ) : alerts.length === 0 ? (
-                  <p className="popover-empty">No live alerts for this workspace right now.</p>
-                ) : (
-                  <div className="popover-list">
-                    {alerts.map(alert => (
-                      <button
-                        key={alert.id}
-                        type="button"
-                        className="alert-row"
-                        data-tone={alert.tone}
-                        onClick={() => navigate(alert.targetPage as Page)}
-                      >
-                        <strong>{alert.title}</strong>
-                        <small>{alert.detail}</small>
+              <>
+                <div className="topbar-backdrop" aria-hidden="true" onClick={() => setBellOpen(false)} />
+                <div className="topbar-popover" role="region" aria-label="Notifications">
+                  <div className="popover-head">
+                    <span>Notifications</span>
+                    <span className="popover-head-right">
+                      <span className="muted">{alerts.length} live</span>
+                      <button type="button" className="popover-close-btn" aria-label="Close notifications" onClick={() => setBellOpen(false)}>
+                        <CloseIcon width={16} height={16} />
                       </button>
-                    ))}
+                    </span>
                   </div>
-                )}
-              </div>
+                  {alertsError ? (
+                    <p className="popover-empty error" role="alert">{alertsError}</p>
+                  ) : alerts.length === 0 ? (
+                    <p className="popover-empty">No live alerts for this workspace right now.</p>
+                  ) : (
+                    <div className="popover-list">
+                      {alerts.map(alert => (
+                        <button
+                          key={alert.id}
+                          type="button"
+                          className="alert-row"
+                          data-tone={alert.tone}
+                          onClick={() => navigate(alert.targetPage as Page)}
+                        >
+                          <strong>{alert.title}</strong>
+                          <small>{alert.detail}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
           <div className="topbar-menu-wrap">
@@ -580,7 +647,7 @@ function Workspace({
               className="profile-trigger"
               aria-expanded={profileOpen}
               aria-haspopup="menu"
-              onClick={() => { setProfileOpen(v => !v); setBellOpen(false); }}
+              onClick={() => { setProfileOpen(v => !v); setBellOpen(false); setMoreOpen(false); }}
             >
               <span className="profile-avatar" aria-hidden="true">
                 {user.avatarDataUrl ? <img src={user.avatarDataUrl} alt="" /> : initialsOf(user.displayName)}
@@ -589,39 +656,42 @@ function Workspace({
                 <strong>{user.displayName}</strong>
                 <small>{roles[user.role].name}</small>
               </span>
-              <ChevronDownIcon width={16} height={16} />
+              <span className="profile-chevron" aria-hidden="true"><ChevronDownIcon width={16} height={16} /></span>
             </button>
             {profileOpen && (
-              <div className="topbar-popover" role="menu" aria-label="Account menu">
-                <button type="button" role="menuitem" className="profile-menu-item" onClick={() => navigate('settings')}>
-                  <span className="profile-menu-left"><SettingsIcon width={16} height={16} />Settings &amp; overview</span>
-                </button>
-                <div className="profile-menu-divider" />
-                <div className="switch-role-section">
-                  <div className="switch-role-label">
-                    <span className="profile-menu-left"><SwitchIcon width={14} height={14} />Switch role</span>
-                    <span className="demo-pill">Demo</span>
+              <>
+                <div className="topbar-backdrop" aria-hidden="true" onClick={() => setProfileOpen(false)} />
+                <div className="topbar-popover" role="menu" aria-label="Account menu">
+                  <button type="button" role="menuitem" className="profile-menu-item" onClick={() => navigate('settings')}>
+                    <span className="profile-menu-left"><SettingsIcon width={16} height={16} />Settings &amp; overview</span>
+                  </button>
+                  <div className="profile-menu-divider" />
+                  <div className="switch-role-section">
+                    <div className="switch-role-label">
+                      <span className="profile-menu-left"><SwitchIcon width={14} height={14} />Switch role</span>
+                      <span className="demo-pill">Demo</span>
+                    </div>
+                    {demoDesks.map(desk => (
+                      <button
+                        key={desk.role}
+                        type="button"
+                        role="menuitem"
+                        className="switch-role-btn"
+                        data-active={user.role === desk.role}
+                        disabled={busy || user.role === desk.role}
+                        onClick={() => void switchRole(desk.role)}
+                      >
+                        <span>{desk.label}</span>
+                        <small className="muted">{desk.role === user.role ? 'Current' : 'Switch'}</small>
+                      </button>
+                    ))}
                   </div>
-                  {demoDesks.map(desk => (
-                    <button
-                      key={desk.role}
-                      type="button"
-                      role="menuitem"
-                      className="switch-role-btn"
-                      data-active={user.role === desk.role}
-                      disabled={busy || user.role === desk.role}
-                      onClick={() => void switchRole(desk.role)}
-                    >
-                      <span>{desk.label}</span>
-                      <small className="muted">{desk.role === user.role ? 'Current' : 'Switch'}</small>
-                    </button>
-                  ))}
+                  <div className="profile-menu-divider" />
+                  <button type="button" role="menuitem" className="profile-menu-item" disabled={busy} onClick={() => void signOut()}>
+                    <span className="profile-menu-left"><LogOutIcon width={16} height={16} />Sign out</span>
+                  </button>
                 </div>
-                <div className="profile-menu-divider" />
-                <button type="button" role="menuitem" className="profile-menu-item" disabled={busy} onClick={() => void signOut()}>
-                  <span className="profile-menu-left"><LogOutIcon width={16} height={16} />Sign out</span>
-                </button>
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -635,7 +705,7 @@ function Workspace({
       </main>
     </div>
     <nav className="bottom-tabs" aria-label={roles[user.role].name + ' workspace tabs'}>
-      {navigation.map(item => (
+      {primaryBottomItems.map(item => (
         <button
           key={item.page}
           type="button"
@@ -647,16 +717,46 @@ function Workspace({
           <span className="bottom-tab-label">{item.shortLabel ?? item.label}</span>
         </button>
       ))}
-      <button
-        type="button"
-        aria-current={page === 'settings' ? 'page' : undefined}
-        className={page === 'settings' ? 'selected' : ''}
-        onClick={() => navigate('settings')}
-      >
-        <span className="nav-icon"><SettingsIcon /></span>
-        <span className="bottom-tab-label">Settings</span>
-      </button>
+      {hasMoreTab && (
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          className={moreOpen || activeInMore ? 'selected' : ''}
+          onClick={() => { setMoreOpen(v => !v); setBellOpen(false); setProfileOpen(false); }}
+        >
+          <span className="nav-icon"><MoreHorizontalIcon /></span>
+          <span className="bottom-tab-label">More</span>
+        </button>
+      )}
     </nav>
+    {moreOpen && hasMoreTab && (
+      <>
+        <div className="mobile-more-backdrop" aria-hidden="true" onClick={() => setMoreOpen(false)} />
+        <div className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="More navigation">
+          <div className="mobile-more-head">
+            <strong>{roles[user.role].name} menu</strong>
+            <button type="button" className="popover-close-btn" aria-label="Close menu" onClick={() => setMoreOpen(false)}>
+              <CloseIcon width={18} height={18} />
+            </button>
+          </div>
+          <div className="mobile-more-list">
+            {overflowBottomItems.map(item => (
+              <button
+                key={item.page}
+                type="button"
+                aria-current={page === item.page ? 'page' : undefined}
+                className={page === item.page ? 'mobile-more-item selected' : 'mobile-more-item'}
+                onClick={() => navigate(item.page)}
+              >
+                <span className="nav-icon">{item.icon()}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </>
+    )}
   </div>;
 }
 
