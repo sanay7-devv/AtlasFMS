@@ -21,6 +21,7 @@ type EventItem = {
   endsAt: string;
   capacity: number;
   confirmedCount: number;
+  checkedInCount?: number;
   waitlistedCount: number;
   remainingSeats: number;
   studentFeePaise: number;
@@ -91,9 +92,9 @@ export function EventsCatalog({ isOutsider }: { isOutsider: boolean }) {
       if (res.status === 'waitlisted') {
         setNotice(`Added to the waitlist for ${ev.title}. No fee charged.`);
       } else if (res.feePaidPaise > 0) {
-        setNotice(`Pass confirmed for ${ev.title} (${rupees(res.feePaidPaise)} deducted from mock wallet). Open View QR to show at the gate.`);
+        setNotice(`Pass confirmed for ${ev.title} (${rupees(res.feePaidPaise)} deducted from mock wallet). Your seat is reserved — open View QR to show at the gate.`);
       } else {
-        setNotice(`Entry QR ready for ${ev.title}! Free for students.`);
+        setNotice(`Entry QR ready for ${ev.title}! Your seat is confirmed when scanned at the gate.`);
         if (!isOutsider) void openPass(res.passId);
       }
       await refresh();
@@ -185,6 +186,11 @@ export function EventsCatalog({ isOutsider }: { isOutsider: boolean }) {
                   <StatusBadge tone={full ? 'rejected' : 'approved'}>
                     {full ? `Full · ${ev.waitlistedCount} waiting` : `${ev.remainingSeats} seats left`}
                   </StatusBadge>
+                  {ev.confirmedCount > 0 && (
+                    <StatusBadge tone="pending">
+                      {`${ev.confirmedCount} QR${ev.confirmedCount === 1 ? '' : 's'} issued`}
+                    </StatusBadge>
+                  )}
                   {pass && (
                     <StatusBadge tone={pass.checkedAt ? 'used' : pass.status === 'confirmed' ? 'approved' : 'pending'}>
                       {pass.checkedAt ? 'Used' : pass.status === 'confirmed' ? 'Pass ready' : 'Waitlisted'}

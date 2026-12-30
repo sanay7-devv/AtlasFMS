@@ -39,7 +39,6 @@ const screens={
   ['Announcements','Announcements','Refresh'],
  ],
  admin:[
-  ['Home','Action queues','Merchant settlements'],
   ['Venue timetable','Venue timetable','Refresh'],
   ['Approvals','Venue approvals','Filter requests'],
   ['Funds & bills','Club funds & reimbursements','Fund requests'],
@@ -51,6 +50,7 @@ const screens={
   ['Rooms & venues','Rooms & venues','Auditorium A'],
   ['Guests & logistics','Guests & logistics','Registered guests'],
   ['Audit log','Audit log','Filter audit action'],
+  ['Fest overview','Fest overview','Merchant settlements'],
   ['Demo accounts','Demo accounts','Name'],
  ],
 };

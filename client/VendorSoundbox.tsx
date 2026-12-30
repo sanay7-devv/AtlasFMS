@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toDataURL } from 'qrcode';
-import { api, message } from './api';
+import { api, message, RequestError } from './api';
 import { showInstant } from './booking-time';
 import { rupees, toPaise } from './money';
+import { playSoundboxAlert, stopSoundboxAudio, warmSoundboxVoices } from './soundbox-audio';
 import { EmptyState, MetricCard, PageHeader } from './ui';
 import './soundbox.css';
 import './vendor-workspace.css';
@@ -51,50 +52,6 @@ type VendorPaymentsData = {
 
 const AUDIO_KEY = 'atlas.soundbox.audio';
 
-function playSoundboxChime(amountPaise: number, payerName: string) {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (AudioCtx) {
-      const ctx = new AudioCtx();
-      const now = ctx.currentTime;
-      const playTone = (freq: number, start: number, duration: number) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + start);
-        gain.gain.setValueAtTime(0.001, now + start);
-        gain.gain.exponentialRampToValueAtTime(0.28, now + start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + start + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + start);
-        osc.stop(now + start + duration + 0.02);
-      };
-      // Crisp Paytm-style ascending two-tone chime.
-      playTone(659.25, 0, 0.18);
-      playTone(987.77, 0.16, 0.28);
-      window.setTimeout(() => void ctx.close(), 900);
-    }
-  } catch {
-    // Ignore autoplay errors gracefully.
-  }
-
-  try {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const amtRupees = Math.round(amountPaise / 100);
-      const utter = new SpeechSynthesisUtterance(
-        `Payment received. ${amtRupees} rupees from ${payerName} on ATLAS.`,
-      );
-      utter.rate = 1.02;
-      utter.lang = 'en-IN';
-      window.speechSynthesis.speak(utter);
-    }
-  } catch {
-    // Ignore if speech synthesis unavailable.
-  }
-}
-
 export function VendorPaymentQR() {
   const [mode, setMode] = useState<'static' | 'order'>('static');
   const [qr, setQr] = useState<QrPayload | null>(null);
@@ -117,7 +74,11 @@ export function VendorPaymentQR() {
     const next = !audioOn;
     setAudioOn(next);
     try { localStorage.setItem(AUDIO_KEY, next ? 'on' : 'off'); } catch { /* ignore */ }
-    if (next) playSoundboxChime(10000, 'test');
+    if (next) {
+      playSoundboxAlert(10000, 'test');
+    } else {
+      stopSoundboxAudio();
+    }
   }
 
   async function renderCode(payload: QrPayload) {
@@ -180,32 +141,59 @@ export function VendorPaymentQR() {
     return () => { active = false; };
   }, []);
 
-  // Poll every 2s for new confirmed payments to fire the full-screen green Soundbox overlay.
+  // Poll every 2s for new confirmed payments while this Vendor screen is mounted and visible.
   useEffect(() => {
     let active = true;
+    let authRevoked = false;
+    let timer: number | null = null;
+
+    warmSoundboxVoices();
+
+    function stopPolling() {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+      stopSoundboxAudio();
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        stopSoundboxAudio();
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     async function poll() {
-      if (!active || document.hidden) return;
+      if (!active || authRevoked || document.hidden) return;
       try {
         const qs = sinceRef.current ? `?since=${encodeURIComponent(sinceRef.current)}` : '';
         const res = await api<{ payments: SoundboxPayment[]; serverTime: string }>(`/vendor/soundbox/latest${qs}`);
-        if (!active) return;
+        if (!active || authRevoked || document.hidden) return;
         sinceRef.current = res.serverTime;
         const fresh = res.payments.filter(p => !seenIds.current.has(p.id));
         if (fresh.length > 0) {
           fresh.forEach(p => seenIds.current.add(p.id));
           const latest = fresh[fresh.length - 1]!;
           setAlertPayment(latest);
-          if (audioOnRef.current) playSoundboxChime(latest.amountPaise, latest.payerName);
+          if (audioOnRef.current) playSoundboxAlert(latest.amountPaise, latest.payerName);
         }
-      } catch {
-        // Silent retry on next interval.
+      } catch (err) {
+        if (err instanceof RequestError && (err.status === 401 || err.status === 403)) {
+          // Session switched to another role or expired; stop polling and silence audio immediately.
+          authRevoked = true;
+          stopPolling();
+        }
+        // Otherwise silent retry on next interval.
       }
     }
     void poll();
-    const timer = window.setInterval(() => void poll(), 2000);
+    timer = window.setInterval(() => void poll(), 2000);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopPolling();
     };
   }, []);
 
@@ -245,7 +233,7 @@ export function VendorPaymentQR() {
                 paidAt: new Date().toISOString(),
               };
               setAlertPayment(sample);
-              if (audioOn) playSoundboxChime(sample.amountPaise, sample.payerName);
+              if (audioOn) playSoundboxAlert(sample.amountPaise, sample.payerName);
             }}
           >
             Test soundbox

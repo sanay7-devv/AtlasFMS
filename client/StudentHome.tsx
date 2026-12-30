@@ -25,6 +25,7 @@ type EventRow = {
   startsAt: string;
   endsAt: string;
   remainingSeats: number;
+  confirmedCount?: number;
   outsiderFeePaise: number;
   myPass: { id: string; status: 'confirmed' | 'waitlisted'; checkedAt: string | null } | null;
 };
@@ -229,7 +230,10 @@ export function StudentHome({
                 <div className="student-event-time text-money">{showInstant(ev.startsAt)}</div>
                 <div className="student-event-copy">
                   <strong>{ev.title}</strong>
-                  <small>{categoryLabel[ev.category]} · {ev.venueName} · {ev.remainingSeats} left</small>
+                  <small>
+                    {categoryLabel[ev.category]} · {ev.venueName} · {ev.remainingSeats} left
+                    {ev.confirmedCount ? ` · ${ev.confirmedCount} QR${ev.confirmedCount === 1 ? '' : 's'} issued` : ''}
+                  </small>
                 </div>
                 <span className="student-event-price text-money">
                   {isOutsider ? (ev.outsiderFeePaise === 0 ? 'FREE' : rupees(ev.outsiderFeePaise)) : 'FREE'}

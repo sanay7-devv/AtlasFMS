@@ -87,8 +87,10 @@ function playwright(){try{return require('playwright');}catch{return require(pat
     await attendee.getByPlaceholder('VND1:...').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},staticCode);
     await attendee.getByRole('button',{name:'Verify vendor',exact:true}).click();
     await attendee.locator('.scan-pay-confirm').getByText('Canteen Corner',{exact:true}).waitFor();
+    const customTab=attendee.locator('.scan-pay-confirm').getByRole('button',{name:'Custom amount',exact:true});
+    if(await customTab.isVisible())await customTab.click();
     await attendee.getByLabel(/Amount to pay/i).fill('40');
-    await attendee.getByRole('button',{name:'Pay now',exact:true}).click();
+    await attendee.getByRole('button',{name:'Pay ₹40.00',exact:true}).click();
     await balance.getByText('₹60.00',{exact:true}).waitFor();
     await vendor.getByRole('alertdialog',{name:'Payment received'}).waitFor();
     await vendor.getByRole('button',{name:'Dismiss'}).click();
@@ -105,7 +107,7 @@ function playwright(){try{return require('playwright');}catch{return require(pat
     const orderPng=await QRCode.toBuffer(orderCode,{type:'png',width:320,margin:2});
     await attendee.getByLabel('Scan QR image').setInputFiles({name:'vendor-order.png',mimeType:'image/png',buffer:orderPng});
     await attendee.locator('.scan-pay-confirm').getByText('₹30.00',{exact:true}).waitFor();
-    await attendee.getByRole('button',{name:'Pay now',exact:true}).click();
+    await attendee.getByRole('button',{name:'Pay ₹30.00',exact:true}).click();
     await balance.getByText('₹30.00',{exact:true}).waitFor();
     await vendor.locator('.bottom-tabs').getByRole('button',{name:'History',exact:true}).click();
     await vendor.getByText('₹70.00',{exact:true}).waitFor();

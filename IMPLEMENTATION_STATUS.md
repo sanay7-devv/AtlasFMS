@@ -346,3 +346,30 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 
 - **Implemented:** Migration `db/migrations/015_vendor_payment_items.sql` (applied to Neon PostgreSQL), server-side itemized pricing & `vendor_payment_items` snapshot in `server/vendor-pay.ts`, menu picker / custom-amount tabs / note / verification code in `client/StudentScanPay.tsx`, itemized display & verification code on the green Soundbox overlay and Payment history in `client/VendorSoundbox.tsx`.
 - **Verified:** `npm run build`, `npm run lint`, `npm test` (33/33 unit tests), and `npm run db:migrate` on Neon all exit 0.
+
+## 31 Dec 2026 — Final comprehensive verification & documentation sync (`ui-redesign`)
+
+- **Database audit (hosted Neon `neondb`, read-only):** 30 tables, 15 migrations (`001`–`014`, incl. both `008_*`), `0` negative wallet balances, `0` overlapping approved bookings, `0` duplicate check-ins, `0` duplicate redemptions, `0` invalid event statuses.
+- **Fixes applied:**
+  - `scripts/verify-local.mjs`: auto-sets `DATABASE_TLS=0` when `TEST_DATABASE_URL` points to loopback `127.0.0.1`/`localhost` so local verification works without altering hosted `DATABASE_TLS=1` in `.env`.
+  - `scripts/check-bookings.cjs`: supports the mobile `More` tab sheet (commit `fbbc033`) to reach `Settings`.
+  - `scripts/check-wallet.cjs`: clicks `Custom amount` tab when the vendor has menu items and matches exact `Pay ₹40.00` / `Pay ₹30.00` labels.
+  - `scripts/check-attendance.cjs`: checks `Fest overview` / `Unique check-ins` (matching `client/main.tsx`'s current `admin` nav).
+  - `scripts/check-screens.cjs`: added `Menu & prices` and `Stall details` for `vendor` and aligned `admin` nav to `Fest overview`.
+- **Documentation synced to 31 Dec 2026:** updated `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `REQUIREMENTS.md`, `IMPLEMENTATION_STATUS.md`, `TESTING.md`, `DECISIONS.md`, and `PROMPT_LOG.md`.
+- **Full local regression PASSED (11/11 exit 0):**
+  - Evidence log: `local-verification-2026-12-30T19-38-50-206Z.log`
+  - `build`, `lint`, `33/33` unit tests, `db:migrate`/`db:reset`/`db:seed`, `13/13` real PostgreSQL integration tests (12 suites), and `4/4` real Chrome E2E suites (`68` role-screen/theme checks, `360` responsive layout checks across `320/390/768/1024/1440px`, zero 5xx, zero page exceptions).
+- **Remaining external/optional notes:** live Google OAuth credentials (`BLOCKED`), physical-phone camera over HTTPS, hosted deploy verification, non-blocking Vite chunk-size warning (`577.98 kB` / `174.59 kB` gzip), and candidate-reviewed AI chat links. Note `client/AdminHome.tsx` is present in the repo but currently unrouted in `client/main.tsx`.
+
+## 31 Dec 2026 — Vendor Soundbox audio scoping & voice upgrade
+
+- **Implemented:** `client/soundbox-audio.ts` (warm 3-note bell chime, 420 ms chime-then-speech delay, Natural/Neural/Google `en-IN` voice selection, paise-aware phrasing, centralized `stopSoundboxAudio()`), updated `client/VendorSoundbox.tsx` (cleanup on unmount, mute, `visibilitychange`, permanent poll stop on `401`/`403`), added defense-in-depth workspace/role/sign-out stops in `client/main.tsx`, and added `tests/unit/soundbox-audio.test.ts`.
+- **Verified:** `npm test` (`36/36`), `npm run typecheck`, `npm run lint`, and `npm run build` (`580.13 kB` / `175.50 kB` gzip) all exit `0`.
+- **Pending:** Manual listening test in Chrome/Edge across workspace transitions and mock payment alerts.
+
+## 31 Dec 2026 — Hybrid event seat counting (free QRs decrement on gate check-in)
+
+- **Implemented:** Updated `server/events.ts` (`OCCUPIED_PASS_SQL` across `/public/events`, `/events`, `/events/:id/register`, `/gate/show-verify`, and deadlock-free `/gate/show-checkin` with `fest_events FOR UPDATE`), updated `client/Events.tsx`, `client/StudentHome.tsx`, and `client/Landing.tsx` to display secondary `QRs issued` demand counts, and updated `tests/integration/new-flows.test.ts`.
+- **Verified:** `npm run build`, `npm run lint`, `npm test` (`36/36`), and real PostgreSQL `tests/integration/new-flows.test.ts` (`1/1`, `4.85s`) all exit `0`.
+- **Pending:** Optional manual spot-check in live browser UI across Student, Outsider, and Gate workspaces.

@@ -269,3 +269,20 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 
 - **Decision:** Store immutable line-item snapshots in `vendor_payment_items` (`item_name`, `unit_price_paise`, `quantity`, `line_total_paise`) and derive a 4-character verification code (`#A7K2`) from the payment UUID for fast verbal counter verification.
 - **Security & integrity:** On static stall QRs, when `items[]` are provided, the server locks referenced `vendor_items` rows with `FOR SHARE`, enforces `available = true` and `expectedUnitPricePaise` (`409 PRICE_CHANGED` / `409 ITEM_UNAVAILABLE`), and computes the exact charge server-side in integer paise.
+
+## 31 Dec 2026 — Local TLS override & E2E alignment
+
+- Scoped `DATABASE_TLS=0` inside `scripts/verify-local.mjs` for loopback `127.0.0.1`/`localhost` `TEST_DATABASE_URL` so developers can keep `DATABASE_TLS=1` in `.env` for hosted Neon without breaking local disposable DB runs.
+- Aligned all four browser suites (`check-bookings.cjs`, `check-wallet.cjs`, `check-attendance.cjs`, `check-screens.cjs`) with the mobile `More` sheet, vendor menu/profile pages, itemized `StudentScanPay` labels, and current `admin` navigation (`Fest overview`).
+
+## 31 Dec 2026 — Vendor Soundbox audio scoping & ₹0 voice upgrade
+
+- **Audio scoping:** Extracted audio/speech lifecycle into `client/soundbox-audio.ts` with a centralized `stopSoundboxAudio()` that cancels `window.speechSynthesis`, clears delayed timers, and closes the active `AudioContext`. Called on unmount, mute, `visibilitychange` (tab hidden), `401`/`403` poll failures (permanently stopping polling), role switches, sign-out, and whenever `user.role !== 'vendor' || page !== 'scan'`.
+- **Voice & chime upgrade (₹0 budget):** Replaced bare overlapping sine tones with a warm layered 3-note major-triad bell chime (E5 → G#5 → B5), waited 420 ms before speaking, ranked installed `SpeechSynthesisVoice` entries to prefer Natural/Neural/Online or Google `en-IN` voices over robotic OS defaults, and shortened phrasing to `"Received <amount> from <payer>."` with proper singular/plural rupee and paise handling.
+
+## 31 Dec 2026 — Hybrid event seat counting (decrement free QRs on gate check-in)
+
+- **Decision:** Change `remainingSeats` across `GET /public/events` and `GET /events` to `max(0, capacity - occupiedCount)`, where `occupiedCount` counts passes matching `checked_at IS NOT NULL OR (status = 'confirmed' AND fee_paid_paise > 0)`.
+- **Why (trade-off):** Free student QRs (and free outsider events) no longer reduce available seats when clicking **Get entry QR** — seats decrement by 1 only when verified and confirmed at the gate (`POST /gate/show-checkin`). Paid outsider passes (`fee_paid_paise > 0`) still reserve a seat at purchase so no outsider pays from their mock wallet and gets turned away at the gate, without double-counting when they check in.
+- **Concurrency safety:** `POST /gate/show-checkin` locks `fest_events FOR UPDATE` *before* `event_passes FOR UPDATE` (matching `POST /events/:id/register` lock order to prevent deadlocks), checks idempotency before capacity, and rejects free passes with `409 EVENT_FULL` once `occupiedCount >= capacity`. `POST /gate/show-verify` also returns `409 EVENT_FULL` for free passes when full.
+- **UI transparency:** Event cards in `client/Events.tsx`, `client/StudentHome.tsx`, and `client/Landing.tsx` display a secondary `QRs issued` count alongside `remainingSeats`.

@@ -427,3 +427,38 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 
 - `npm run build && npm run lint && npm test` — PASS (33/33 unit tests, including `vendor payment itemized confirm input and verification code formatting`; Vite client build `577.98 kB` minified / `174.59 kB` gzip).
 - `npm run db:migrate` — PASS on Neon PostgreSQL (`015_vendor_payment_items.sql` applied cleanly).
+
+## 31 Dec 2026 — Final comprehensive `verify:local` & Neon DB audit
+
+- **Evidence log:** `local-verification-2026-12-30T19-38-50-206Z.log` — **all 11 commands exited `0`**:
+  - `npm run build`: **PASS** (`dist/web/assets/index-B2Ckntdq.js` `577.98 kB` / `174.59 kB` gzip; CSS `106.22 kB` / `18.50 kB` gzip; non-blocking >500 kB chunk warning)
+  - `npm run lint`: **PASS**
+  - `npm test`: **PASS** (`33/33` unit tests across 11 files)
+  - `npm run db:migrate`, `db:reset`, `db:seed`: **PASS** (15 migrations `001`–`014` on disposable `pearlops_test`, loopback `DATABASE_TLS=0`)
+  - `npm run test:integration`: **PASS** (`13/13` tests across 12 real PostgreSQL suites)
+  - `npm run test:browser:bookings`: **PASS** (incl. mobile `More` → `Settings` sheet)
+  - `npm run test:browser:wallet`: **PASS** (vendor static/order QR, Soundbox, `Custom amount` tab, exact `Pay ₹XX.XX` buttons, lost-response recovery)
+  - `npm run test:browser:attendance`: **PASS** (guest invite/QR, gate review/confirm, withheld-response retry, dashboard polling)
+  - `npm run test:browser:screens`: **PASS** (`68` role-screen/theme checks, `360` responsive layout checks across `320/390/768/1024/1440px`, notifications, registration, role nav, session/theme persistence, guest invitation; zero 5xx / page errors)
+- **Read-only Neon `neondb` integrity audit:** 30 tables, 15 migrations (`001`–`014`), `0` negative wallet balances, `0` overlapping approved bookings, `0` duplicate check-ins, `0` duplicate redemptions, `0` invalid event statuses.
+
+## 31 Dec 2026 — Vendor Soundbox audio scoping & voice upgrade
+
+- `npm test`: **PASS** (`36/36` unit tests across 12 files, including 3 new tests in `tests/unit/soundbox-audio.test.ts` covering announcement phrasing/paise, voice ranking, and non-browser safety).
+- `npm run typecheck`: **PASS** (exit `0`).
+- `npm run lint`: **PASS** (exit `0`).
+- `npm run build`: **PASS** (exit `0`; `dist/web/assets/index-Bg39A26F.js` `580.13 kB` / `175.50 kB` gzip; CSS `106.22 kB` / `18.50 kB` gzip; non-blocking >500 kB chunk warning).
+- **Manual browser audio verification pending:** verify in Chrome/Edge that audio stops immediately when leaving Vendor **Collect & Soundbox**, switching roles, muting, or hiding the tab, and listen to the upgraded 3-note chime + Natural/Google `en-IN` voice.
+
+## 31 Dec 2026 — Hybrid event seat counting (decrement on gate check-in)
+
+- `npm run build`: **PASS** (exit `0`; `dist/web/assets/index-BE16elDf.js` `586.37 kB` / `176.81 kB` gzip; CSS `109.57 kB` / `18.98 kB` gzip; non-blocking >500 kB chunk warning).
+- `npm run lint`: **PASS** (exit `0`).
+- `npm test`: **PASS** (`36/36` unit tests).
+- Real PostgreSQL `tests/integration/new-flows.test.ts` (`DATABASE_TLS=disable`, disposable `pearlops_test`): **PASS** (`1/1`, `4853.2153 ms`). Verified:
+  - Free student QRs (`capacity = 1`, 2 students) do **not** reduce `remainingSeats` (`remainingSeats === 1`, `confirmedCount === 2`, `checkedInCount === 0` across `/events` and `/public/events`).
+  - Read-only `/gate/show-verify` does **not** reduce `remainingSeats`.
+  - Concurrent `/gate/show-checkin` race admits exactly **1** (`201`) and rejects **1** (`409 EVENT_FULL`); `remainingSeats` becomes `0` and `checkedInCount === 1`.
+  - Idempotent retry of winning check-in returns `200 replayed: true` even when full; `/gate/show-verify` on the losing free pass returns `409 EVENT_FULL`.
+  - Paid outsider reservation on a separate `capacity = 1` event immediately reserves the seat (`remainingSeats === 0`), waitlists the second outsider, and gate check-in succeeds (`201`) without double-counting (`remainingSeats === 0`, `checkedInCount === 1`, admin `showCheckins === 2`).
+- Note: initial sandbox run without `DATABASE_TLS=disable` failed with `Error: The server does not support SSL connections`; rerunning with `DATABASE_TLS=disable` passed.

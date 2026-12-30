@@ -250,3 +250,20 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - Prompt: `/plan` request so students can select vendor menu items and add a note when paying, and vendors can see what was taken to verify orders.
 - Outcome: Added migration `015_vendor_payment_items.sql` (applied to Neon), updated `server/vendor-pay.ts`, `client/StudentScanPay.tsx`, `client/VendorSoundbox.tsx`, `client/soundbox.css`, `server/seed.ts`, and `tests/unit/vendor-pay.test.ts`. Build, lint, 33/33 unit tests, and Neon migration PASS.
+
+### 2026-12-31 — Final comprehensive test, DB audit & documentation sync
+- User requested a full project test, database logic/invariant audit, and bringing all documentation up to date.
+- Fixed loopback `DATABASE_TLS` handling in `scripts/verify-local.mjs` and aligned `check-bookings.cjs`, `check-wallet.cjs`, `check-attendance.cjs`, and `check-screens.cjs` with the latest `db2866c` UI changes.
+- Audited Neon `neondb` (read-only: 30 tables, 15 migrations, 0 invariant violations).
+- Updated `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `REQUIREMENTS.md`, `IMPLEMENTATION_STATUS.md`, `TESTING.md`, `DECISIONS.md`, and `PROMPT_LOG.md`.
+- Verified `npm run verify:local` **11/11 exit 0** (`local-verification-2026-12-30T19-38-50-206Z.log`: `33/33` unit, `13/13` integration, `68` role-screen/theme checks, `360` responsive layout checks).
+
+## 2026-12-31 — Vendor Soundbox audio scoping & voice upgrade
+
+- Prompt: `/plan` request to investigate why payment-received sound continues outside the vendor workspace, restrict it strictly to the vendor workspace, and upgrade the chime/voice to sound more human. Approved `soundbox_fix_plan.md`.
+- Outcome: Created `client/soundbox-audio.ts`, updated `client/VendorSoundbox.tsx` and `client/main.tsx` to cancel audio and stop polling on unmount, mute, tab hidden, `401`/`403`, role switch, and sign-out; added `tests/unit/soundbox-audio.test.ts`. Verified `npm test` (`36/36`), `npm run typecheck`, `npm run lint`, and `npm run build` exit `0`.
+
+## 2026-12-31 — Event seats decrement on QR verification (Hybrid model)
+
+- Prompt: `/plan` request so clicking "Get entry QR" in the student and attendee/outsider workspaces no longer reduces available seats; seats should decrease by 1 only when the QR is verified/checked in at the gate. Approved `implementation_plan.md` with Hybrid capacity model (free student/₹0 QRs count only on gate check-in; paid outsider passes still reserve a seat at purchase with no double-counting) and secondary `QRs issued` count.
+- Outcome: Updated `server/events.ts`, `client/Events.tsx`, `client/StudentHome.tsx`, `client/Landing.tsx`, and `tests/integration/new-flows.test.ts`. Verified `npm run build`, `npm run lint`, `npm test` (`36/36`), and real PostgreSQL `new-flows.test.ts` (`1/1`, `4.85s`) exit `0`.
