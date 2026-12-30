@@ -387,3 +387,15 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - **Implemented:** Moved 77 files across `client/` (`shared/`, `workspaces/`) and `server/` (`shared/`, `db/`, `modules/`), updated 296 relative imports, updated `server/db/migrate.ts`, `api/index.js`, `package.json`, `scripts/check-*.cjs`, and `ARCHITECTURE.md`. Fast-forwarded `ui-redesign` onto `origin/main` (`97bdee8`) first so no conflicts exist with `main`.
 - **Verified:** `npm run build`, `npm run lint`, `npm test` (`37/37`), and `npm run design:build` all exit `0` with identical production JS/CSS bundle output.
 - **Pending:** Optional `npm run test:integration` and browser E2E check against a live PostgreSQL instance, plus optional future split of multi-role `Attendance.tsx`.
+
+
+## 31 Dec 2026 — DADU brief audit, AI chat links & final documentation sync
+
+- **Brief verified:** Exported `Hackathon DADU 2nd Semester 2026-27` (`1doimCd0qDqywVCDzXTNvT8eRWkWOnCWwwZ1YULuLRUA`) from Google Drive via `gdrive` plugin (no comments). All 5 mandatory baseline areas and PERN/no-real-payments ground rules are satisfied.
+- **Docs completed:**
+  - `README.md` — updated checkpoint summary (17 migration files `001`–`016`, 31 tables, `server/modules/` + `client/workspaces/`, `AdminHome`, Google allowlist) and added all **4 candidate-provided ChatGPT share links** plus the existing **Claude Phase 6 review link**.
+  - `ARCHITECTURE.md` — added complete `001`–`016` schema table (31 tables), extended Mermaid ER overview, `server/modules/` & `client/workspaces/` map, token domain separation, Vercel + Neon topology, and tech choice justifications.
+  - `PITCH.md` — expanded from a 9-line outline into a full timed 5-minute pitch script and live demo runbook.
+  - `AI_USAGE.md` — recorded the 4 ChatGPT share links (without inventing descriptions) and this documentation sync pass.
+  - `REQUIREMENTS.md` — updated deliverable traceability status.
+- **Still external / unverified:** live Google OAuth browser test (awaits isolated credentials), physical-phone HTTPS camera test, and full authenticated E2E probe on the hosted deployment. Vercel deployments verified `READY` (`https://atlas-fms-alpha.vercel.app` for `main` commit `97bdee8`; `https://atlas-fms-git-ui-redesign-sanay2.vercel.app` for `ui-redesign` commit `14c1ce7`). No application source code modified in this pass.
