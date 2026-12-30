@@ -116,6 +116,85 @@ Modeled on the modular separation in `design_reference/` (adapted for PERN/Vite 
 - `db/migrations/` — ordered PostgreSQL SQL migrations (unchanged; note duplicate `008_` prefixes kept untouched to avoid breaking applied migration checksums).
 - `api/index.js` — Vercel serverless wrapper importing compiled `dist/server/app.js`, `dist/server/shared/config.js`, and `dist/server/shared/db.js`.
 
+## Complete schema & module reference (`001`–`016`, 31 tables)
+
+Note: there are **17 SQL migration files** (`001`–`016`, including both `008_pearl27_events_and_proposals.sql` and `008_wallet_transfers.sql`, both retained verbatim to preserve applied migration checksums).
+
+| Migration | Tables / columns added | Purpose |
+|---|---|---|
+| `001_foundation.sql` | `fests`, `clubs`, `vendors`, `users`, `identities`, `role_memberships`, `sessions`, `oauth_states`, `audit_events` | Core multi-role auth, scoped memberships, CSRF-safe sessions, OAuth state, audit log |
+| `002_venues.sql` | `venues`, `booking_requests` | Venue catalog, half-open `[start, end)` booking requests, approval/rejection & conflict checks |
+| `003_wallet.sql` | `wallets`, `coupons`, `wallet_entries`, `coupon_redemptions` | Integer-paise mock wallet, immutable ledger, opaque `POC1:` coupon tokens, atomic settlement |
+| `004_attendance.sql` | `guests`, `entry_passes`, `checkins` | Guest itinerary & bearer `POI1:` invites, `POP1:` entry passes, unique gate check-in |
+| `005_atlas_brand.sql` | *(data update only)* | Renames legacy default demo fest to `ATLAS Demo Fest` without resetting data |
+| `006_fest_controls.sql` | `fests.closed_at`, `fests.entry_paused_at` | Admin fest close and crowd-control attendee entry pause (guest passes remain allowed) |
+| `007_events_and_show_passes.sql` | `fest_events`, `event_passes` | Adds `outsider` role, `event_pass` ledger kind, event catalog, and `POS1:` show passes |
+| `008_pearl27_events_and_proposals.sql` | `event_slots`, `venues.code`, proposal/sample cols on `fest_events` | Club multi-day/multi-venue event proposals, admin publish lock, Pearl '27 `is_sample` seed |
+| `008_wallet_transfers.sql` | `wallet_transfer_tokens`, `wallet_transfers` | Peer-to-peer `TRF1:` QR wallet transfers with atomic debit/credit and audit |
+| `009_event_pass_checkin_idempotency.sql` | `event_passes.checked_request_id` | Idempotent `/gate/show-checkin` retries |
+| `010_account_settings_and_sessions.sql` | *(profile/avatar/session columns)* | Account profile, validated avatar upload, password change, active session revocation |
+| `011_clubs_funds_reimbursements.sql` | `fund_requests`, `reimbursement_bills` | Club fund requests, 10% safe margin calculation, and receipt-backed reimbursement bills |
+| `012_vendor_qr_soundbox.sql` | `vendor_payment_qrs`, `vendor_payments` | Static stall & dynamic order `VND1:` QRs, direct wallet→vendor payments, Soundbox polling |
+| `013_announcements.sql` | `announcements` | Role-targeted fest announcements surfaced in workspace pages and notification bell |
+| `014_vendor_menu_and_profile.sql` | `vendor_items`, outlet cols on `vendors` | Vendor outlet profile and menu catalog with prices |
+| `015_vendor_payment_items.sql` | `vendor_payment_items` | Server-priced itemized order snapshots, student notes, and vendor verification codes |
+| `016_google_allowlist.sql` | `google_allowlist` | Role-gated Google sign-in allowlist (DB-backed provisioning + Admin UI) |
+
+### Extended module ER overview
+
+```mermaid
+erDiagram
+  FESTS ||--o{ VENUES : owns
+  VENUES ||--o{ BOOKING_REQUESTS : schedules
+  FESTS ||--o{ FEST_EVENTS : publishes
+  FEST_EVENTS ||--o{ EVENT_SLOTS : spans
+  FEST_EVENTS ||--o{ EVENT_PASSES : issues
+  USERS ||--o{ WALLETS : holds
+  WALLETS ||--o{ WALLET_ENTRIES : records
+  WALLETS ||--o{ COUPONS : mints
+  COUPONS ||--o| COUPON_REDEMPTIONS : settles
+  WALLETS ||--o{ WALLET_TRANSFERS : sends
+  WALLET_TRANSFER_TOKENS ||--o{ WALLET_TRANSFERS : authorizes
+  VENDORS ||--o{ VENDOR_ITEMS : lists
+  VENDORS ||--o{ VENDOR_PAYMENT_QRS : displays
+  VENDORS ||--o{ VENDOR_PAYMENTS : receives
+  VENDOR_PAYMENTS ||--o{ VENDOR_PAYMENT_ITEMS : itemizes
+  CLUBS ||--o{ FUND_REQUESTS : requests
+  CLUBS ||--o{ REIMBURSEMENT_BILLS : submits
+  FESTS ||--o{ ANNOUNCEMENTS : broadcasts
+  FESTS ||--o{ GOOGLE_ALLOWLIST : permits
+  GUESTS ||--o| ENTRY_PASSES : receives
+  ENTRY_PASSES ||--o| CHECKINS : records
+```
+
+### Server & client module map
+
+- **Backend (`server/modules/`):**
+  - `admin/` — `admin-pages.ts`, `google-allowlist.ts`
+  - `attendance/` — `attendance.ts` (guest passes, gate check-in, `GET /api/admin/dashboard` snapshot, `POST /api/admin/fest-controls`)
+  - `club/` — `bookings.ts` (availability, requests, conflict check, 48h cancel, atomic approval), `funds.ts` (fund requests & reimbursement bills)
+  - `common/` — `announcements.ts`, `notifications.ts`, `settings.ts`
+  - `events/` — `events.ts` (public lineup, proposals, admin publish, hybrid seat counting, proshow/comedy checkers)
+  - `student/` — `wallet.ts` (mock top-up, coupons, ledger), `transfers.ts` (`TRF1:` peer transfers)
+  - `vendor/` — `vendor-pay.ts` (`VND1:` static/dynamic QR, itemized orders, Soundbox), `vendor-workspace.ts` (menu & outlet profile)
+- **Token domain separation (`server/shared/`):** `POC1:` (coupons), `POI1:` (guest invitations), `POP1:` (main-gate passes), `POS1:` (show passes), `TRF1:` (peer transfers), `VND1:` (vendor payment QRs). All bearer codes use high-entropy random bytes, SHA-256 lookup hashes, and record-bound AES-256-GCM encrypted redisplay.
+- **Frontend (`client/workspaces/`):** `public/`, `student/`, `club/`, `vendor/`, `attendance/`, `admin/`, `announcements/`, `settings/`. Supports multi-palette Toon Mela (`festival`, `fall`, `dew`, `rays`) + `professional` with `light`/`dark`/`system` modes.
+
+### Deployment topology & tech choices
+
+```mermaid
+flowchart LR
+  U[Browser / Mobile] -->|HTTPS same-origin| V[Vercel Static SPA: dist/web]
+  U -->|/api/* rewrite| F[Vercel Function: api/index.js]
+  F --> E[Express 5: dist/server/app.js]
+  E -->|TLS pg pool| N[(PostgreSQL / Neon)]
+```
+
+- **Why PERN + TypeScript:** Strictly satisfies the hackathon ground rule while keeping one typed language across client, API, validation (`zod`), and DB access.
+- **Why raw parameterized `pg` SQL instead of an ORM:** Direct control over `FOR UPDATE` row locks, `READ COMMITTED` post-lock rechecks, `REPEATABLE READ, READ ONLY` dashboard snapshots, composite foreign keys, partial indexes, and integer-paise `CHECK` constraints.
+- **Why integer paise + UTC timestamps (`Asia/Kolkata` display):** Eliminates floating-point currency rounding bugs and timezone ambiguity across multi-day IST events.
+- **Why modular monolith + zero-cost stack:** Simple local reproduction (`docker compose` + `npm run dev:*`) and zero-budget deploy compatibility (`vercel.json` + Neon PostgreSQL), with no real payment gateways or paid SaaS dependencies.
+
 
 
 ## Modules added after Phase 6 (migrations `006`–`014`, verified 31 Dec 2026)

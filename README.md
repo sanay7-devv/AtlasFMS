@@ -4,7 +4,24 @@
 
 An original campus-fest operations prototype for the DADU induction, not an official BITS system. PERN, TypeScript, synthetic data, ₹0 budget.
 
-**Current checkpoint (31 Dec 2026):** Full PERN application on `ui-redesign` (commit `db2866c` + local verifier/test fixes). Covers **6 roles** (`attendee`, `outsider`, `organiser`, `vendor`, `gate`, `admin`), **15 SQL migrations** (`001`–`014`, incl. both `008_*`), venue timetable/booking & 48h cancellation, club funds & reimbursement bills (10% safe margin + receipt upload), mock wallet with static/dynamic vendor QR + Soundbox polling, peer `TRF1` QR transfers, event proposals & proshow/comedy checkers, guest passes & gate check-in, targeted announcements, vendor menu & stall profile management, account settings & session management, and Vercel serverless entry (`api/index.js`, `vercel.json`). See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and [TESTING.md](TESTING.md).
+## Live Deployment
+
+- **Production (`main`):** [https://atlas-fms-alpha.vercel.app](https://atlas-fms-alpha.vercel.app) *(Vercel deployment `READY`, commit `97bdee8`)*
+- **Preview (`ui-redesign`):** [https://atlas-fms-git-ui-redesign-sanay2.vercel.app](https://atlas-fms-git-ui-redesign-sanay2.vercel.app) *(Vercel deployment `READY`, commit `14c1ce7` — includes workspace reorganization and pending Google allowlist)*
+
+Demo accounts (all fictional, shared password `PearlDemo!2026` — synthetic demo environment only, no real money or personal data):
+
+| Role | Email |
+|---|---|
+| Attendee | `attendee@example.test` |
+| Organiser | `organiser@example.test` |
+| Vendor | `vendor@example.test` |
+| Gate staff | `gate@example.test` |
+| Admin | `admin@example.test` |
+
+*(You can also register a new Student or Outsider account directly from the sign-in screen.)*
+
+**Current checkpoint (31 Dec 2026):** Full PERN application covering **6 roles** (`attendee`, `outsider`, `organiser`, `vendor`, `gate`, `admin`), **17 SQL migration files** (`001`–`016`, incl. both `008_*`, 31 tables), modular `server/modules/` + `client/workspaces/` layout, venue timetable/booking & 48h cancellation, club funds & reimbursement bills (10% safe margin + receipt upload), mock wallet with static/dynamic vendor QR (`VND1:`) + Soundbox polling & audio alerts + itemized orders, peer `TRF1:` QR transfers, event proposals & hybrid seat-count proshow/comedy checkers, guest passes & gate check-in, unified `AdminHome` command center, targeted announcements, vendor menu & stall profile management, account settings & session management, role-gated Google allowlist (migration `016`, live OAuth browser test pending credentials), and Vercel serverless entry (`api/index.js`, `vercel.json`). See [ARCHITECTURE.md](ARCHITECTURE.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), and [TESTING.md](TESTING.md).
 
 Repository: [sanay7-devv/AtlasFMS](https://github.com/sanay7-devv/AtlasFMS) (private; same repository ID verified after candidate rename on 27 Dec 2026, default branch main). V1 source snapshot is prepared for the stable main branch; the initial ignore-only commit was verified under the candidate account. Working directory: DADU Inductions.
 
@@ -18,9 +35,9 @@ V1 captures the verified mandatory PERN workflows and the current partial Festiv
 
 The stable V1 baseline belongs on `main`; all remaining UI work belongs on `ui-redesign`. The original design-reference folder, archive, local pitch draft, raw review attachment, local environment, logs, builds and dependencies stay outside Git. Required AI disclosure, source attribution, security notes and verified/failed test evidence remain in the repository. Candidate should provide organiser-approved actual conversation links before final submission; never manufacture them.
 
-## Setup once network and PostgreSQL are available
+## Local setup (optional / reproducible fallback)
 
-Requirements: Node 22.18+ or 24 LTS, npm, PostgreSQL 16 (Docker Desktop with Compose or an existing local instance). The package manifest pins direct versions; package-lock.json is now present after candidate installation, pending Git sync.
+Requirements: Node 22.18+ or 24 LTS, npm, PostgreSQL 16 (Docker Desktop with Compose or an existing local instance). The package manifest pins direct versions; `package-lock.json` is present.
 
 ```powershell
 npm ci
@@ -85,9 +102,19 @@ For interactive source development, `npm run design:dev` serves http://127.0.0.1
 - [Test evidence](TESTING.md), [status](IMPLEMENTATION_STATUS.md), [demo](DEMO.md)
 - [AI contributions](AI_USAGE.md), [actual prompt log](PROMPT_LOG.md), [public/synthetic data](data/SOURCES.md)
 
-AI disclosure: Codex assisted architecture and wrote the foundation source and tests, initial planning pack, Phase 2 design artifacts and Phase 3 venue workflow source and tests. Candidate must review and understand the core logic. Actual chat/share links remain to be supplied and reviewed by the candidate before submission; no private links were automatically published. The original planning contribution is relevant and must not be omitted. See AI_USAGE.md.
+## AI disclosure & conversation links
 
+AI tools were used throughout planning, architecture, UI/UX exploration, implementation, testing, and code review. Full prompt history, workflow notes, and limitations are recorded in [AI_USAGE.md](AI_USAGE.md) and [PROMPT_LOG.md](PROMPT_LOG.md).
 
+**Disclosed AI chat links:**
+
+- ChatGPT (candidate-provided session): https://chatgpt.com/share/6b3568e4-9268-83ec-8411-a289c4489b68?no_universal_links=1
+- ChatGPT (candidate-provided session): https://chatgpt.com/share/6b35690f-0598-83ee-9811-199fdd5bf564?no_universal_links=1
+- ChatGPT (candidate-provided session): https://chatgpt.com/share/6b356951-557c-83e8-a569-3d84cbeb3b0b?no_universal_links=1
+- ChatGPT (candidate-provided session): https://chatgpt.com/share/6b35696f-b740-83ee-9723-a0e513a2710d?no_universal_links=1
+- Claude Sonnet 5.6 Medium Free — Phase 6 independent source-only review: https://claude.ai/chat/217c35de-ec93-3a65-9da2-8cc49201b74e (findings archived in [review/phase6-review-findings.md](review/phase6-review-findings.md))
+
+> Note on unverified/external items: live Google OAuth browser testing requires isolated OAuth credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`), physical-phone camera scanning over HTTPS has not been tested, and production load capacity is not claimed.
 
 ### Phase 3 verification
 After Docker Desktop and the existing Compose db service are running, execute:
