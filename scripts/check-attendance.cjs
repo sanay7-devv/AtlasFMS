@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');const {createServer}=require('node:ht
 function playwright(){try{return require('playwright');}catch{return require(path.join(os.homedir(),'.cache','codex-runtimes','codex-primary-runtime','dependencies','node','node_modules','playwright'));}}
 let step='setup';
 (async()=>{
-  const {createApp}=await import('../server/app.ts');const {createPool}=await import('../server/db.ts');const {getConfig}=await import('../server/config.ts');const {migrate}=await import('../server/migrate.ts');const {seed}=await import('../server/seed.ts');
+  const {createApp}=await import('../server/app.ts');const {createPool}=await import('../server/shared/db.ts');const {getConfig}=await import('../server/shared/config.ts');const {migrate}=await import('../server/db/migrate.ts');const {seed}=await import('../server/db/seed.ts');
   const url=process.env.TEST_DATABASE_URL;assert.ok(url);assert.equal(new URL(url).pathname,'/pearlops_test');const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
   const pool=createPool(getConfig({DATABASE_URL:url,APP_ORIGIN:origin,NODE_ENV:'test',DATABASE_TLS:process.env.DATABASE_TLS,COUPON_TOKEN_KEY:randomBytes(32).toString('hex')}));let browser;
   try{

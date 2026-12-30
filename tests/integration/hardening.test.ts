@@ -5,10 +5,10 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { seed,FEST,DEMO_PASSWORD } from '../../server/seed.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { seed,FEST,DEMO_PASSWORD } from '../../server/db/seed.ts';
 
 test('demo seed duration, expired seed protection and actual built loopback startup',async()=>{
   const url=process.env.TEST_DATABASE_URL;

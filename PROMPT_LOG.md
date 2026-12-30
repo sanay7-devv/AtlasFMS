@@ -267,3 +267,15 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - Prompt: `/plan` request so clicking "Get entry QR" in the student and attendee/outsider workspaces no longer reduces available seats; seats should decrease by 1 only when the QR is verified/checked in at the gate. Approved `implementation_plan.md` with Hybrid capacity model (free student/₹0 QRs count only on gate check-in; paid outsider passes still reserve a seat at purchase with no double-counting) and secondary `QRs issued` count.
 - Outcome: Updated `server/events.ts`, `client/Events.tsx`, `client/StudentHome.tsx`, `client/Landing.tsx`, and `tests/integration/new-flows.test.ts`. Verified `npm run build`, `npm run lint`, `npm test` (`36/36`), and real PostgreSQL `new-flows.test.ts` (`1/1`, `4.85s`) exit `0`.
+
+
+## 2026-12-31 — Role-gated Google sign-in, PostgreSQL allowlist & Admin UI
+
+- Prompt: `/plan` request to replace the single hard-coded Google demo user with per-account profiles/history restoration in the same workspace, plus a PostgreSQL allowlist table + Admin UI, direct Student access for `@hyderabad.bits-pilani.ac.in`, org-gated Club/Vendor Google logins, and registered attendee Gmail access. Approved `google_multi_user_auth_plan.md`.
+- Outcome: Added `016_google_allowlist.sql`, `server/google-allowlist.ts`, `client/AdminGoogleAccess.tsx`, updated `server/config.ts`, `server/security.ts`, `server/app.ts`, `server/seed.ts`, `server/seed-demo.ts`, `server/transfers.ts`, `client/main.tsx`, `.env.example`, `tests/unit/security.test.ts`, and `tests/integration/auth.test.ts`. Verified `npm test` (`37/37`), `npm run lint`, `npm run build`, `npm run db:migrate` (Neon dev DB), and real PostgreSQL `tests/integration/auth.test.ts` (`1/1`, `3.36s`) all exit `0`.
+
+
+## 2026-12-31 — Workspace & shared directory reorganization (`ui-redesign`)
+
+- Prompt: `/plan` request to organize `client/` and `server/` into workspace/domain folders with dedicated `shared/` folders modeled on `design_reference/`, handle merge conflicts with `main`, and push everything under one commit to `ui-redesign` without touching `main`.
+- Outcome: Fetched `origin/main` (`97bdee8`, PR #3 merge commit) and fast-forwarded `ui-redesign`; reorganized 77 files across `client/shared/`, `client/workspaces/`, `server/shared/`, `server/db/`, and `server/modules/`; updated 296 relative imports, `server/db/migrate.ts`, `api/index.js`, `package.json`, and `scripts/check-*.cjs`; preserved pending Google allowlist changes inside the new layout; updated `ARCHITECTURE.md`, `DECISIONS.md`, `TESTING.md`, `IMPLEMENTATION_STATUS.md`, and `PROMPT_LOG.md`. Verified `npm run build`, `npm run lint`, `npm test` (`37/37`), and `npm run design:build` exit `0`.

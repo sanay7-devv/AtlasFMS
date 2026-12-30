@@ -1,7 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canAccessScope, constantEqual, correctOrigin, hashPassword, hashToken, isSyntheticEmail, randomToken, readCookie, validToken, verifyPassword } from '../../server/security.ts';
-import { getConfig } from '../../server/config.ts';
+import {
+  canAccessScope,
+  constantEqual,
+  correctOrigin,
+  deriveDisplayNameFromGoogle,
+  hashGoogleEmail,
+  hashPassword,
+  hashToken,
+  isSyntheticEmail,
+  isValidGoogleEmail,
+  isVerifiedBitsHyderabadEmail,
+  maskGoogleEmail,
+  randomToken,
+  readCookie,
+  syntheticEmailForGoogle,
+  validToken,
+  verifyPassword,
+} from '../../server/shared/security.ts';
+import { getConfig } from '../../server/shared/config.ts';
 
 test('random session secrets are high-entropy URL-safe tokens and hash to fixed-length digests', () => {
   const tokens=Array.from({length:100},randomToken);
@@ -53,9 +70,38 @@ test('configuration refuses partial Google settings and unsafe production origin
   assert.throws(()=>getConfig({...env,GOOGLE_CLIENT_ID:'x'}),/incomplete/);
   assert.throws(()=>getConfig({...env,NODE_ENV:'production'}),/HTTPS/);
   assert.throws(()=>getConfig({...env,APP_ORIGIN:'http://localhost:5173/'}),/exact/);
-  const google={GOOGLE_CLIENT_ID:'x',GOOGLE_CLIENT_SECRET:'y',GOOGLE_TEST_SUBJECT:'z',GOOGLE_REDIRECT_URI:'http://localhost:5173/api/auth/google/callback'};
-  assert.equal(getConfig({...env,...google}).google?.subject,'z');
+  const google={GOOGLE_CLIENT_ID:'x',GOOGLE_CLIENT_SECRET:'y',GOOGLE_REDIRECT_URI:'http://localhost:5173/api/auth/google/callback'};
+  assert.equal(getConfig({...env,...google}).google?.subject,null);
+  assert.equal(getConfig({...env,...google,GOOGLE_TEST_SUBJECT:'z'}).google?.subject,'z');
   assert.throws(()=>getConfig({...env,...google,GOOGLE_REDIRECT_URI:'https://wrong.test'}),/match/);
+});
+
+test('Google allowlist and identity helpers validate domain, hash, mask, and synthesize safely',()=>{
+  assert.ok(isValidGoogleEmail('student.name@hyderabad.bits-pilani.ac.in'));
+  assert.equal(isValidGoogleEmail('not-an-email'),false);
+  assert.equal(isValidGoogleEmail('bad @gmail.com'),false);
+
+  assert.equal(hashGoogleEmail('  Student@Example.COM '),hashGoogleEmail('student@example.com'));
+  assert.match(hashGoogleEmail('student@example.com'),/^[a-f0-9]{64}$/);
+  assert.equal(maskGoogleEmail('rohan.verma@hyderabad.bits-pilani.ac.in'),'ro***@hyderabad.bits-pilani.ac.in');
+  assert.equal(maskGoogleEmail('a@gmail.com'),'a***@gmail.com');
+
+  assert.equal(deriveDisplayNameFromGoogle('Priya Sharma','p@gmail.com'),'Priya Sharma');
+  assert.equal(deriveDisplayNameFromGoogle(undefined,'rohan.verma_12@hyderabad.bits-pilani.ac.in'),'Rohan Verma 12');
+  assert.equal(deriveDisplayNameFromGoogle('',''),'Student');
+
+  const first=syntheticEmailForGoogle('sub-1','rohan@hyderabad.bits-pilani.ac.in');
+  const firstAgain=syntheticEmailForGoogle('sub-1','rohan@hyderabad.bits-pilani.ac.in');
+  const second=syntheticEmailForGoogle('sub-2','rohan@hyderabad.bits-pilani.ac.in');
+  assert.equal(first,firstAgain);
+  assert.notEqual(first,second);
+  assert.ok(isSyntheticEmail(first));
+  assert.ok(isSyntheticEmail(second));
+
+  assert.equal(isVerifiedBitsHyderabadEmail('f20240001@hyderabad.bits-pilani.ac.in','hyderabad.bits-pilani.ac.in',true),true);
+  assert.equal(isVerifiedBitsHyderabadEmail('f20240001@hyderabad.bits-pilani.ac.in','hyderabad.bits-pilani.ac.in',false),false);
+  assert.equal(isVerifiedBitsHyderabadEmail('f20240001@hyderabad.bits-pilani.ac.in',undefined,true),false);
+  assert.equal(isVerifiedBitsHyderabadEmail('person@gmail.com','gmail.com',true),false);
 });
 
 test('configuration accepts exactly one origin and rejects malformed origin lists with an actionable error',()=>{

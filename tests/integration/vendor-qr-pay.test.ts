@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.ts';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { DEMO_PASSWORD, FEST, OTHER_VENDOR, seed } from '../../server/seed.ts';
-import { hashPassword } from '../../server/security.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { DEMO_PASSWORD, FEST, OTHER_VENDOR, seed } from '../../server/db/seed.ts';
+import { hashPassword } from '../../server/shared/security.ts';
 
 test('real PostgreSQL vendor QR payments: static reuse, concurrent single-use order lock, locked amount enforcement, soundbox isolation, and admin sales totals', async () => {
   const url = process.env.TEST_DATABASE_URL;

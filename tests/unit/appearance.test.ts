@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { modes, readMode, readTheme, resolveMode, themes } from '../../client/appearance.ts';
+import { modes, readMode, readTheme, resolveMode, themes } from '../../client/shared/lib/appearance.ts';
 
 test('appearance supports all Toon Mela palettes plus professional and only accepts known preferences', () => {
   assert.deepEqual(themes, ['festival', 'fall', 'dew', 'rays', 'professional']);

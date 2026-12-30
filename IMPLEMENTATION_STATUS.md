@@ -373,3 +373,17 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - **Implemented:** Updated `server/events.ts` (`OCCUPIED_PASS_SQL` across `/public/events`, `/events`, `/events/:id/register`, `/gate/show-verify`, and deadlock-free `/gate/show-checkin` with `fest_events FOR UPDATE`), updated `client/Events.tsx`, `client/StudentHome.tsx`, and `client/Landing.tsx` to display secondary `QRs issued` demand counts, and updated `tests/integration/new-flows.test.ts`.
 - **Verified:** `npm run build`, `npm run lint`, `npm test` (`36/36`), and real PostgreSQL `tests/integration/new-flows.test.ts` (`1/1`, `4.85s`) all exit `0`.
 - **Pending:** Optional manual spot-check in live browser UI across Student, Outsider, and Gate workspaces.
+
+
+## 31 Dec 2026 — Role-gated Google sign-in, PostgreSQL allowlist & Admin UI
+
+- **Implemented:** Migration `db/migrations/016_google_allowlist.sql`, `server/google-allowlist.ts` (`resolveAndProvisionGoogleUser` + `/api/admin/google-allowlist` CRUD), `server/config.ts` (optional `GOOGLE_TEST_SUBJECT`), `server/security.ts` (domain/`hd`/hash/mask/name/alias helpers), `server/app.ts` (`scope: 'openid email profile'`, callback routing & `?auth=google-denied`), `server/seed.ts` & `server/seed-demo.ts`, `server/transfers.ts` (`400 NO_PASSWORD_IDENTITY`), `client/AdminGoogleAccess.tsx`, `client/main.tsx` (`Google access` Admin nav + `?auth=google-denied` message), `.env.example`, and unit/integration tests.
+- **Verified:** `npm test` (`37/37`), `npm run lint`, `npm run build` (`593.88 kB` / `178.59 kB` gzip), `npm run db:migrate` (dev DB), and real PostgreSQL `tests/integration/auth.test.ts` (`1/1`, `3.36s`) all exit `0`.
+- **Pending:** Live Google OAuth browser test once `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` are added to `.env`.
+
+
+## 31 Dec 2026 — Workspace & shared directory reorganization (`ui-redesign`)
+
+- **Implemented:** Moved 77 files across `client/` (`shared/`, `workspaces/`) and `server/` (`shared/`, `db/`, `modules/`), updated 296 relative imports, updated `server/db/migrate.ts`, `api/index.js`, `package.json`, `scripts/check-*.cjs`, and `ARCHITECTURE.md`. Fast-forwarded `ui-redesign` onto `origin/main` (`97bdee8`) first so no conflicts exist with `main`.
+- **Verified:** `npm run build`, `npm run lint`, `npm test` (`37/37`), and `npm run design:build` all exit `0` with identical production JS/CSS bundle output.
+- **Pending:** Optional `npm run test:integration` and browser E2E check against a live PostgreSQL instance, plus optional future split of multi-role `Attendance.tsx`.

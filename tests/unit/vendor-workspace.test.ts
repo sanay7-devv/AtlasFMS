@@ -5,7 +5,7 @@ import {
   vendorItemCreateSchema,
   vendorItemPatchSchema,
   vendorProfilePatchSchema,
-} from '../../server/vendor-workspace.ts';
+} from '../../server/modules/vendor/vendor-workspace.ts';
 
 describe('vendor workspace validation', () => {
   it('validates vendor profile patches and normalizes empty strings to null', () => {

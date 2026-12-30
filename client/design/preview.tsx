@@ -5,9 +5,9 @@ import { Schedule, Wallet } from './attendee';
 import { Venue } from './venues';
 import { Vendor, Guest, Gate } from './scanners';
 import { Admin } from './admin';
-import { Appearance } from '../AppearanceSettings';
-import { applyTheme, readTheme } from '../appearance';
-import '../tokens.css';
+import { Appearance } from '../shared/components/AppearanceSettings';
+import { applyTheme, readTheme } from '../shared/lib/appearance';
+import '../shared/styles/tokens.css';
 import './preview.css';
 
 const screens = [

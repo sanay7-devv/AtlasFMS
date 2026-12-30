@@ -1,5 +1,5 @@
-import { getConfig } from './config.ts';
-import { createPool } from './db.ts';
+import { getConfig } from './shared/config.ts';
+import { createPool } from './shared/db.ts';
 import { createApp } from './app.ts';
 import express from 'express';
 import { fileURLToPath } from 'node:url';

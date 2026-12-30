@@ -1,5 +1,5 @@
-import { getConfig } from '../dist/server/config.js';
-import { createPool } from '../dist/server/db.js';
+import { getConfig } from '../dist/server/shared/config.js';
+import { createPool } from '../dist/server/shared/db.js';
 import { createApp } from '../dist/server/app.js';
 
 let cachedAppPromise = null;

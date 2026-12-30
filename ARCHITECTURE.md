@@ -97,6 +97,26 @@ Routes: admin GET/POST /api/admin/guests and GET /api/admin/guests/:id/invitatio
 
 Built Express serves the Vite output at its local loopback origin as well as JSON API routes. Dev Vite proxy remains unchanged. Demo duration is configurable on first seed or explicit guarded reset; ordinary reseed never rewrites existing dates. API transport has a 15-second timeout; uncertain mutations are not treated as noncommits. Wallet recovery uses a non-secret, tab-session operation identifier and payload scoped to the current account and fest; fresh operations are blocked while an uncertain one exists. Server-side locking and receipt reconstruction remain authoritative.
 
+## Directory layout (workspace reorganization)
+
+Modeled on the modular separation in `design_reference/` (adapted for PERN/Vite rather than Next.js):
+
+- `client/main.tsx` — SPA entry point, auth/login shell, role navigation, and workspace switcher.
+- `client/shared/`
+  - `components/` — shared UI primitives (`ui.tsx`, `icons.tsx`, `Brand.tsx`, `Mascot.tsx`, `AppearanceSettings.tsx`, `QRScanner.tsx`).
+  - `lib/` — shared client utilities (`api.ts`, `appearance.ts`, `booking-time.ts`, `money.ts`, `soundbox-audio.ts`, `vendor-types.d.ts`).
+  - `styles/` — shared tokens and shell stylesheets (`tokens.css`, `styles.css`, `workspace-shell.css`, `appearance.css`).
+- `client/workspaces/` — role/domain views and their scoped stylesheets:
+  - `public/` (`Landing`), `student/` (`StudentHome`, `StudentScanPay`, `Wallet`, `Events`, `Timetable`), `club/` (`ClubHome`, `ClubRequestRoom`, `ClubFunds`, `Bookings`), `vendor/` (`VendorMenu`, `VendorProfile`, `VendorSoundbox`), `attendance/` (`Attendance` — shared across student/club/gate/admin), `admin/` (`AdminHome`, `AdminPages`, `AdminFunds`, `AdminGoogleAccess`, `Transfers`), `announcements/`, `settings/`.
+- `client/design/` — isolated design review preview (`npm run design:build`).
+- `server/app.ts`, `server/index.ts` — Express app composition and HTTP server entrypoint.
+- `server/shared/` — config, DB pool/transaction helper, HTTP error/auth helpers, security/password/origin/token utilities, and domain code generators (`coupon-code`, `entry-code`, `transfer-code`, `vendor-pay-code`).
+- `server/db/` — migration runner (`migrate.ts`) and seed scripts (`seed*.ts`).
+- `server/modules/` — Express route modules grouped by workspace/domain: `student/`, `club/`, `vendor/`, `events/`, `attendance/`, `admin/`, `common/`.
+- `db/migrations/` — ordered PostgreSQL SQL migrations (unchanged; note duplicate `008_` prefixes kept untouched to avoid breaking applied migration checksums).
+- `api/index.js` — Vercel serverless wrapper importing compiled `dist/server/app.js`, `dist/server/shared/config.js`, and `dist/server/shared/db.js`.
+
+
 
 ## Modules added after Phase 6 (migrations `006`–`014`, verified 31 Dec 2026)
 

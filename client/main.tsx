@@ -1,12 +1,12 @@
 import React, { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './styles.css';
-import './workspace-shell.css';
-import { api, message, RequestError, type Fest } from './api';
-import { Appearance, ThemeToggleButton } from './AppearanceSettings';
-import { ATLAS_FULL_FORM, Brand } from './Brand';
-import { PatangMascot } from './Mascot';
-import { PageHeader } from './ui';
+import './shared/styles/styles.css';
+import './shared/styles/workspace-shell.css';
+import { api, message, RequestError, type Fest } from './shared/lib/api';
+import { Appearance, ThemeToggleButton } from './shared/components/AppearanceSettings';
+import { ATLAS_FULL_FORM, Brand } from './shared/components/Brand';
+import { PatangMascot } from './shared/components/Mascot';
+import { PageHeader } from './shared/components/ui';
 import {
   ArrowRightIcon,
   BellIcon,
@@ -36,33 +36,34 @@ import {
   UserIcon,
   UsersIcon,
   WalletIcon,
-} from './icons';
-import { applyMode, applyTheme, readMode, readTheme } from './appearance';
-import { BookingRequests } from './Bookings';
-import { Wallet } from './Wallet';
-import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory } from './Attendance';
-import { EventsCatalog, EventProposals, ShowGateCheckin } from './Events';
-import { Landing } from './Landing';
-import { StudentHome } from './StudentHome';
-import { AdminHome } from './AdminHome';
-import { AdminAttendance, AdminAudit, AdminRooms, AdminSales } from './AdminPages';
-import { AdminTransfers } from './Transfers';
-import { VendorPaymentQR, VendorPaymentsHistory } from './VendorSoundbox';
-import { stopSoundboxAudio } from './soundbox-audio';
-import { VendorMenu } from './VendorMenu';
-import { VendorProfile } from './VendorProfile';
-import { SettingsScreen, type SettingsUser } from './Settings';
-import { Timetable } from './Timetable';
-import { ClubHome } from './ClubHome';
-import { ClubRequestRoom } from './ClubRequestRoom';
-import { ClubFunds } from './ClubFunds';
-import { AdminFunds } from './AdminFunds';
-import { AdminAnnouncements, AnnouncementsFeed, type AnnouncementRole } from './Announcements';
+} from './shared/components/icons';
+import { applyMode, applyTheme, readMode, readTheme } from './shared/lib/appearance';
+import { BookingRequests } from './workspaces/club/Bookings';
+import { Wallet } from './workspaces/student/Wallet';
+import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory } from './workspaces/attendance/Attendance';
+import { EventsCatalog, EventProposals, ShowGateCheckin } from './workspaces/student/Events';
+import { Landing } from './workspaces/public/Landing';
+import { StudentHome } from './workspaces/student/StudentHome';
+import { AdminHome } from './workspaces/admin/AdminHome';
+import { AdminAttendance, AdminAudit, AdminRooms, AdminSales } from './workspaces/admin/AdminPages';
+import { AdminGoogleAccess } from './workspaces/admin/AdminGoogleAccess';
+import { AdminTransfers } from './workspaces/admin/Transfers';
+import { VendorPaymentQR, VendorPaymentsHistory } from './workspaces/vendor/VendorSoundbox';
+import { stopSoundboxAudio } from './shared/lib/soundbox-audio';
+import { VendorMenu } from './workspaces/vendor/VendorMenu';
+import { VendorProfile } from './workspaces/vendor/VendorProfile';
+import { SettingsScreen, type SettingsUser } from './workspaces/settings/Settings';
+import { Timetable } from './workspaces/student/Timetable';
+import { ClubHome } from './workspaces/club/ClubHome';
+import { ClubRequestRoom } from './workspaces/club/ClubRequestRoom';
+import { ClubFunds } from './workspaces/club/ClubFunds';
+import { AdminFunds } from './workspaces/admin/AdminFunds';
+import { AdminAnnouncements, AnnouncementsFeed, type AnnouncementRole } from './workspaces/announcements/Announcements';
 
 type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = SettingsUser;
 type Person = { id: string; displayName: string; role: Role };
-type Page = 'home' | 'people' | 'venues' | 'book' | 'requests' | 'proposals' | 'funds' | 'wallet' | 'events' | 'announcements' | 'scan' | 'items' | 'sales' | 'profile' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings' | 'admin-sales' | 'admin-attendance' | 'admin-audit' | 'admin-rooms' | 'admin-transfers' | 'admin-funds';
+type Page = 'home' | 'people' | 'venues' | 'book' | 'requests' | 'proposals' | 'funds' | 'wallet' | 'events' | 'announcements' | 'scan' | 'items' | 'sales' | 'profile' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings' | 'admin-sales' | 'admin-attendance' | 'admin-audit' | 'admin-rooms' | 'admin-transfers' | 'admin-funds' | 'admin-google';
 type NavigationItem = { page: Page; label: string; shortLabel?: string; icon: () => ReactNode };
 type WorkspaceAlert = { id: string; title: string; detail: string; tone: 'info' | 'warning' | 'success' | 'danger'; targetPage: string; createdAt: string };
 
@@ -127,6 +128,7 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'admin-rooms', label: 'Rooms & venues', shortLabel: 'Rooms', icon: () => <StoreIcon /> },
     { page: 'guests', label: 'Guests & logistics', shortLabel: 'Guests', icon: () => <GuestIcon /> },
     { page: 'admin-audit', label: 'Audit log', shortLabel: 'Audit', icon: () => <HistoryIcon /> },
+    { page: 'admin-google', label: 'Google access', shortLabel: 'Google', icon: () => <GoogleIcon /> },
     { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
   ],
 };
@@ -160,7 +162,14 @@ function SignIn({
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(new URLSearchParams(location.search).get('auth') === 'google-failed' ? 'Google sign-in could not be completed.' : '');
+  const authParam = new URLSearchParams(location.search).get('auth');
+  const [error, setError] = useState(
+    authParam === 'google-denied'
+      ? 'This Google account is not authorised for this workspace. Use your @hyderabad.bits-pilani.ac.in account or ask an admin to allowlist your email.'
+      : authParam === 'google-failed'
+        ? 'Google sign-in could not be completed.'
+        : '',
+  );
   useEffect(() => { void api<{ googleEnabled: boolean }>('/auth/options').then(v => setGoogle(v.googleEnabled)).catch(() => undefined); }, []);
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
@@ -246,7 +255,7 @@ const workspaceSummaries: { role: Role; title: string; subtitle: string }[] = [
             <button
               type="button"
               className="secondary google-btn"
-              onClick={() => setGoogleNotice('Google OAuth backend is ready. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_TEST_SUBJECT, and GOOGLE_REDIRECT_URI to .env to enable live Google sign-in.')}
+              onClick={() => setGoogleNotice('Google OAuth backend is ready. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI to .env to enable live Google sign-in.')}
             >
               <GoogleIcon/>
               <span>Sign in with Google</span>
@@ -508,6 +517,8 @@ function Workspace({
         return <ClubFunds clubName={scope || user.displayName} />;
       case 'admin-funds':
         return <AdminFunds />;
+      case 'admin-google':
+        return <AdminGoogleAccess searchQuery={searchQuery} />;
       case 'requests': return <BookingRequests admin={user.role === 'admin'}/>;
       case 'proposals': return fest ? <EventProposals fest={fest} admin={user.role === 'admin'}/> : festStatus;
       case 'settings':
@@ -781,7 +792,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [authView, setAuthView] = useState<'landing' | 'signin'>(() =>
-    new URLSearchParams(location.search).get('auth') === 'google-failed' ? 'signin' : 'landing',
+    ['google-failed', 'google-denied'].includes(new URLSearchParams(location.search).get('auth') ?? '') ? 'signin' : 'landing',
   );
   const [initialRegister, setInitialRegister] = useState(false);
   const [initialAccountType, setInitialAccountType] = useState<'student' | 'outsider'>('student');

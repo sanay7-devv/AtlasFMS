@@ -462,3 +462,31 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
   - Idempotent retry of winning check-in returns `200 replayed: true` even when full; `/gate/show-verify` on the losing free pass returns `409 EVENT_FULL`.
   - Paid outsider reservation on a separate `capacity = 1` event immediately reserves the seat (`remainingSeats === 0`), waitlists the second outsider, and gate check-in succeeds (`201`) without double-counting (`remainingSeats === 0`, `checkedInCount === 1`, admin `showCheckins === 2`).
 - Note: initial sandbox run without `DATABASE_TLS=disable` failed with `Error: The server does not support SSL connections`; rerunning with `DATABASE_TLS=disable` passed.
+
+
+## 31 Dec 2026 — Role-gated Google sign-in & PostgreSQL allowlist
+
+- `npm test`: **PASS** (`37/37` unit tests, including new Google config, domain/`hd`, hash, mask, display name, and synthetic alias tests in `tests/unit/security.test.ts`).
+- `npm run lint`: **PASS** (exit `0`).
+- `npm run build`: **PASS** (exit `0`; `dist/web/assets/index-DsjwxaRR.js` `593.88 kB` / `178.59 kB` gzip; CSS `109.57 kB` / `18.98 kB` gzip; non-blocking >500 kB chunk warning).
+- `npm run db:migrate` (Neon dev DB): **PASS** (`016_google_allowlist.sql` applied cleanly).
+- Real PostgreSQL `tests/integration/auth.test.ts` (`DATABASE_TLS=0`, disposable `127.0.0.1:5432/pearlops_test`): **PASS** (`1/1`, `3356.3817 ms`). Verified:
+  - Admin RBAC on `/api/admin/google-allowlist` (non-admin `403`, missing `clubId`/`vendorId` `400`, privileged `admin` role `400`).
+  - Direct BITS Hyderabad login (`hd` verified) creates isolated Student accounts and restores the exact same `user_id` on repeat login.
+  - Concurrent first-time logins for the same `sub` create exactly one user row.
+  - Unlisted external Gmail and spoofed missing-`hd` BITS email are denied.
+  - Allowlisted `outsider`, `organiser` (scoped to `CLUB`), and `vendor` (scoped to `VENDOR`) receive exact roles and org scopes.
+  - Blocking a BITS account denies sign-in even with a valid `hd` claim; `emailHint` is masked and zero raw `@gmail.com` / `@hyderabad.bits-pilani.ac.in` addresses are stored in `users`.
+  - `DELETE /api/admin/google-allowlist/:id` removes the block and restores access to the original `user_id`.
+- **Live Google OAuth browser test pending:** requires `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` configured in `.env`.
+
+
+## 31 Dec 2026 — Workspace & shared directory reorganization
+
+- `npm run build` (`typecheck` + Vite production build + server `tsc`): **PASS** (exit `0`; `dist/web/assets/index-DsjwxaRR.js` `593.88 kB` / `178.59 kB` gzip; CSS `109.57 kB` / `18.98 kB` gzip — identical bundle output to pre-move).
+- `npm run lint`: **PASS** (exit `0`).
+- `npm test`: **PASS** (`37/37` unit tests, `1682.49 ms`).
+- `npm run design:build`: **PASS** (exit `0`; `dist/design/preview-offline.html` generated).
+- Fixed `server/db/migrate.ts` migrations URL from `../db/migrations/` to `../../db/migrations/` after moving into `server/db/`.
+- Updated `api/index.js` imports (`../dist/server/shared/config.js`, `../dist/server/shared/db.js`), `package.json` `db:*` scripts, and `scripts/check-*.cjs` dynamic imports.
+- **Not re-run in this pass:** `npm run test:integration` and Chrome browser E2E (`npm run test:browser:*`) — recommended after pulling if a local PostgreSQL DB is running.

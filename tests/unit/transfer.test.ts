@@ -8,9 +8,9 @@ import {
   MIN_TRANSFER_PAISE,
   newTransferCode,
   transferPattern,
-} from '../../server/transfer-code.ts';
-import { couponPattern } from '../../server/coupon-code.ts';
-import { hashToken } from '../../server/security.ts';
+} from '../../server/shared/transfer-code.ts';
+import { couponPattern } from '../../server/shared/coupon-code.ts';
+import { hashToken } from '../../server/shared/security.ts';
 
 test('transfer token uses distinct TRF1 namespace and enforces AES-GCM identity binding', () => {
   const key = randomBytes(32);

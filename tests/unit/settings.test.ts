@@ -5,7 +5,7 @@ import {
   passwordRuleChecks,
   summarizeDevice,
   validateAvatarDataUrl,
-} from '../../server/security.ts';
+} from '../../server/shared/security.ts';
 
 test('password policy requires 12+ chars, uppercase, lowercase, number, and special character', () => {
   assert.equal(passwordPolicyError('PearlDemo!2026'), null);
