@@ -6,6 +6,7 @@ const {randomBytes}=require('node:crypto');
 const path=require('node:path');
 const os=require('node:os');
 const express=require('express');
+const QRCode=require('qrcode');
 function playwright(){try{return require('playwright');}catch{return require(path.join(os.homedir(),'.cache','codex-runtimes','codex-primary-runtime','dependencies','node','node_modules','playwright'));}}
 
 (async()=>{
@@ -50,8 +51,41 @@ function playwright(){try{return require('playwright');}catch{return require(pat
     assert.ok(staticCode.startsWith('VND1:'));
 
     console.log('Wallet browser: student pays via static vendor QR & soundbox fires');
+    // Check non-overlapping mobile layout at 390px and 320px.
+    for(const width of [390,320]){
+      await attendee.setViewportSize({width,height:844});
+      const overlaps=await attendee.evaluate(()=>{
+        const box=(sel)=>document.querySelector(sel)?.getBoundingClientRect()??null;
+        const hit=(a,b)=>a&&b&&a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
+        const input=box('#vendor-pay-code');
+        const verifyBtn=box('.scan-pay-input-actions button');
+        const camBtns=[...document.querySelectorAll('.wallet-actions > *')].map(el=>el.getBoundingClientRect());
+        const issues=[];
+        if(hit(input,verifyBtn))issues.push('input overlaps verify button');
+        if(camBtns.length>=2&&hit(camBtns[0],camBtns[1]))issues.push('camera and image upload buttons overlap');
+        if(input&&verifyBtn&&verifyBtn.top-input.bottom<4)issues.push('insufficient vertical gap between input and verify button');
+        return issues;
+      });
+      assert.deepEqual(overlaps,[],`Layout issues at ${width}px: ${overlaps.join(', ')}`);
+      assert.ok(await attendee.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Horizontal overflow at ${width}px`);
+    }
+    await attendee.setViewportSize({width:390,height:844});
+
+    // Wrong namespace feedback.
+    await attendee.getByPlaceholder('VND1:...').fill('POC1:wrongcode');
+    await attendee.getByRole('button',{name:'Verify vendor',exact:true}).click();
+    await attendee.getByText(/legacy coupon code/i).waitFor();
+
+    // Real QR image upload (transparent background PNG) for static vendor QR.
+    const transparentPng=await QRCode.toBuffer(staticCode,{type:'png',width:320,margin:0,color:{dark:'#000000ff',light:'#00000000'}});
+    await attendee.getByLabel('Scan QR image').setInputFiles({name:'vendor-static.png',mimeType:'image/png',buffer:transparentPng});
+    await attendee.locator('.scan-pay-confirm').getByText('Canteen Corner',{exact:true}).waitFor();
+    await attendee.locator('.scan-pay-confirm').getByText('Verified',{exact:true}).waitFor();
+    await attendee.getByRole('button',{name:'Change vendor',exact:true}).click();
+
+    // Manual code paste + Verify vendor.
     await attendee.getByPlaceholder('VND1:...').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},staticCode);
-    await attendee.getByRole('button',{name:'Review vendor QR',exact:true}).click();
+    await attendee.getByRole('button',{name:'Verify vendor',exact:true}).click();
     await attendee.locator('.scan-pay-confirm').getByText('Canteen Corner',{exact:true}).waitFor();
     await attendee.getByLabel(/Amount to pay/i).fill('40');
     await attendee.getByRole('button',{name:'Pay now',exact:true}).click();
@@ -67,8 +101,9 @@ function playwright(){try{return require('playwright');}catch{return require(pat
     const orderCode=await vendor.getByRole('textbox',{name:'Manual payment code'}).inputValue();
     assert.ok(orderCode.startsWith('VND1:'));
 
-    await attendee.getByPlaceholder('VND1:...').evaluate((el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));},orderCode);
-    await attendee.getByRole('button',{name:'Review vendor QR',exact:true}).click();
+    // Upload standard white-background QR PNG for dynamic order QR.
+    const orderPng=await QRCode.toBuffer(orderCode,{type:'png',width:320,margin:2});
+    await attendee.getByLabel('Scan QR image').setInputFiles({name:'vendor-order.png',mimeType:'image/png',buffer:orderPng});
     await attendee.locator('.scan-pay-confirm').getByText('₹30.00',{exact:true}).waitFor();
     await attendee.getByRole('button',{name:'Pay now',exact:true}).click();
     await balance.getByText('₹30.00',{exact:true}).waitFor();

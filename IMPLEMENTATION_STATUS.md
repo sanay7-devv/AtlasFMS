@@ -313,3 +313,30 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
   - Evidence log: `local-verification-2026-12-29T14-52-53-679Z.log`
   - `build` (note non-blocking Vite chunk warning `552.80 kB` / `167.92 kB` gzip), `lint`, `29/29` unit tests, `db:migrate`/`db:reset`/`db:seed`, `11/11` real PostgreSQL integration suites (`announcements`, `attendance`, `auth`, `bookings`, `funds`, `hardening`, `new-flows`, `settings`, `transfers`, `vendor-qr-pay`, `wallet`), and `4/4` real Chrome suites (`64` role-screen/theme checks, `340` responsive layout checks across `320/390/768/1024/1440px`, zero 5xx, zero page errors).
 - **Remaining external/optional items:** live Google OAuth credentials, physical-phone camera over HTTPS, hosted deployment, Vite bundle code-splitting (non-blocking warning), and final submission package.
+
+
+## 31 Dec 2026 — Unified Admin Home command center
+
+- **Goal:** Replace the separate `Fest overview` nav item with a unified **Admin Home** (`defaultPage.admin = 'home'`) merging live KPIs, emergency fest & crowd controls, pending action queues, and recent operations into one screen.
+- **Changes:**
+  - `server/attendance.ts`: extended `GET /api/admin/dashboard` (backward-compatible, additive fields inside the existing `REPEATABLE READ, READ ONLY` transaction) with `venuesCount`, `showCheckins`, `queues` (`pendingBookings`, `pendingProposals`, `pendingFunds`, `pendingBills`), `queuePreviews` (top 3 per queue, no secrets/tokens/PII), and expanded `audit_events` action list.
+  - `client/AdminHome.tsx` & `client/admin-home.css`: new command center with IST greeting, **Fest & crowd controls** (`POST /api/admin/fest-controls`), 4 clickable **Action queues** cards + **Needs attention** preview list linking to full queue pages (no accidental one-click mutations), 4 clickable **Live KPIs** cards, **Merchant settlements**, **Recent operations**, 10s visible-tab polling with stale-snapshot error fallback, and top-bar `/` search filtering.
+  - `client/main.tsx`: added `Home` as first item in `roleNavigation.admin`, removed duplicate `Fest overview`, set `defaultPage.admin = 'home'`, routed `home` (and legacy `dashboard` fallback) to `AdminHome`, and removed unused `Dashboard` import.
+  - Updated `tests/integration/attendance.test.ts`, `scripts/check-screens.cjs`, and `scripts/check-attendance.cjs`.
+- **Verified (31 Dec 2026):**
+  - `npm run build` (typecheck + Vite + server tsc): PASS (non-blocking chunk warning `560.98 kB` / `169.58 kB` gzip).
+  - `npm run lint`: PASS (0 errors, 0 warnings).
+  - `npm test`: PASS (`29/29`).
+  - `DATABASE_TLS=disable node --env-file=.env --test tests/integration/attendance.test.ts`: PASS (`1/1`, real PostgreSQL lock waiters + new additive dashboard fields).
+  - `DATABASE_TLS=disable node --env-file=.env scripts/check-attendance.cjs`: PASS (real Chrome + real PostgreSQL live polling on `AdminHome`).
+  - Targeted Chrome smoke test of `AdminHome`: PASS across `320/390/768/1024/1440px` (0 overflow, 0 page errors).
+- **Known/retained failures:**
+  - `npm run test:integration` without `DATABASE_TLS=disable` failed with `Error: The server does not support SSL connections` because local `.env` has TLS enabled against non-SSL local PostgreSQL.
+  - `npm run test:browser:ui-only` passed `attendee` (10/10) and `organiser / Home`, then stopped at `organiser / See what's free / Festival` (`Unexpected error alert`, unrelated to `AdminHome`).
+
+
+## 31 Dec 2026 — Vendor workspace menu & outlet profile
+
+- **Implemented:** Migration `db/migrations/014_vendor_menu_and_profile.sql` (outlet metadata columns on `vendors` + `vendor_items` table), demo seed in `server/seed.ts`, scoped Express API in `server/vendor-workspace.ts` (`/api/vendor/profile`, `/api/vendor/items`), React UI in `client/VendorMenu.tsx`, `client/VendorProfile.tsx`, `client/vendor-workspace.css`, navigation & live header rename sync in `client/main.tsx`, `ListIcon` in `client/icons.tsx`, and quick-pick menu chips in `client/VendorSoundbox.tsx`.
+- **Verified:** `npm run build`, `npm run lint`, and `npm test` (32/32 unit tests) exit 0.
+- **Pending:** `npm run db:migrate`, `npm run db:seed`, and `tests/integration/vendor-workspace.test.ts` (blocked by sandbox DNS to Neon PostgreSQL). Manual UI walkthrough pending after migration.

@@ -232,3 +232,15 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 - Fixed empty-body `DELETE` `415 JSON_REQUIRED` bug in `server/app.ts` (blocking announcement deletion from both `client/api.ts` and `tests/integration/announcements.test.ts`).
 - Updated `check-bookings.cjs`, `check-wallet.cjs`, and `check-screens.cjs` for all new live screens (Club, Vendor Soundbox, Student Scan & Pay, Funds, Transfers, Announcements).
 - Verified `npm run verify:local` **11/11 exit 0** (`local-verification-2026-12-29T14-52-53-679Z.log`), including `29/29` unit tests, `11/11` real PostgreSQL integration suites, and `64` role-screen/theme checks / `340` responsive layout checks.
+
+
+## 2026-12-31 — Admin Home command center
+
+- Prompt: `/plan Create a proper plan for a home page for admin workspace where they can see all the important things ask me any information you need` (followed by approval of `admin-home-plan.md`).
+- Outcome: Extended `GET /api/admin/dashboard` with additive queue counts/previews, `venuesCount`, and `showCheckins`; added `client/AdminHome.tsx` & `client/admin-home.css`; merged `Fest overview` into `Home` in `client/main.tsx`; updated `attendance.test.ts`, `check-attendance.cjs`, and `check-screens.cjs`; verified build, lint, 29/29 unit tests, real PostgreSQL `attendance.test.ts`, real Chrome `check-attendance.cjs`, and 5-viewport `AdminHome` smoke test.
+
+
+## 2026-12-31 — Vendor workspace menu & outlet profile
+
+- Prompt: `/plan` request to add vendor menu management (items, prices, availability) and outlet/stall profile editing (outlet name, details), adapted from `design_reference`.
+- Outcome: Added migration `014_vendor_menu_and_profile.sql`, updated `server/seed.ts`, built `server/vendor-workspace.ts`, registered routes in `server/app.ts`, built `client/VendorMenu.tsx`, `client/VendorProfile.tsx`, `client/vendor-workspace.css`, wired navigation in `client/main.tsx` + `ListIcon` in `client/icons.tsx`, added quick-pick menu chips in `client/VendorSoundbox.tsx`, and added unit & integration tests. Build, lint, and 32/32 unit tests PASS; DB migration/seed/integration test blocked by sandbox DNS restriction.

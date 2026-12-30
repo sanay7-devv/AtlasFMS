@@ -99,6 +99,13 @@ Phase 3 gate accepted based on the candidate's corrected real Chrome test output
 
 26 Dec 2026 - Candidate-terminal local gate complete: accept verified matching timestamped log with all 11 commands successful as the current local regression evidence; retain earlier blocked and fixture-mode attempts for provenance. No new source or optional features; keep release-host/physical-device/load checks separate.
 
+## 31 Dec 2026 — Hosted seeding & Pearl ’27 sample data
+- Keep migrations and seeding **out of** `api/index.js` serverless cold starts to avoid races, slow starts, and unintended re-seeding.
+- Fixed CLI default `DEMO_FEST_DAYS` in `server/seed.ts` from `3` to `60` (matching the function default) so freshly seeded deployments remain active across the 19–21 Feb 2027 sample schedule instead of expiring after 3 days.
+- Added idempotent, non-destructive `server/seed-demo.ts` (`npm run db:seed:demo`, using `--env-file-if-exists=.env`) that runs `migrate` → `seed` → `seedClubsAndAdmins` → `seedPearl27` in dependency order.
+- Note on duplicate migration prefix: both `008_pearl27_events_and_proposals.sql` and `008_wallet_transfers.sql` exist in `db/migrations/`. Left unrenamed so existing `schema_migrations` checksums/names are preserved; `migrate.ts` sorts lexicographically and runs both safely.
+- Keep all 23 Pearl ’27 events flagged `is_sample = true` and visibly labelled `Sample data`; never label Pearl 2024 prize pools as 2026/2027 prizes.
+
 ## UI audit refinement decisions (26 Dec 2026)
 - Use reliable offline system type instead of fetching custom fonts for a workflow-focused app. Distinguish the existing two modes with palette, weight, border and elevation, not incompatible heading families. Keep standard control sizes and readable disabled text.
 - Adopt an account header containing Settings and Sign out, with role/name and current fest/section visible at every breakpoint. This intentionally differs from the audit's sidebar-footer suggestion: account controls are discoverable, and mobile tabs are reserved for workflows. Preserve role defaults and server authorization.
@@ -242,3 +249,17 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **Why**: Preserves strict same-origin `SameSite=Lax` HttpOnly session cookies and exact `Origin` CSRF validation (`server/app.ts`) without permissive CORS or cross-site cookie workarounds, keeps hosting within the ₹0 Hobby tier, and provides one preview URL per push.
 - **Known serverless trade-offs**: `express-rate-limit` falls back to per-instance memory on serverless cold starts, and production requires external managed PostgreSQL (`DATABASE_URL` + `DATABASE_TLS=1`), `APP_ORIGIN`, `TRUST_PROXY=1`, `COUPON_TOKEN_KEY`, and `NODE_ENV=production` configured in Vercel environment variables.
 
+
+
+## 2026-12-31 — Merge Fest overview into unified Admin Home
+
+- **Decision:** Replace the separate `Fest overview` sidebar entry with `Home` (`defaultPage.admin = 'home'`) rendering `AdminHome` as the single admin command center.
+- **Why:** Eliminates navigation duplication (13 sidebar items → still 13 with a real Home landing page) and matches `StudentHome` and `ClubHome`. Pending queues use clickable summary cards + preview rows linking to dedicated queue pages instead of inline one-click approve/reject buttons to avoid accidental mutations from a live-polling dashboard.
+- **API compatibility:** Extended `GET /api/admin/dashboard` with additive fields (`venuesCount`, `showCheckins`, `queues`, `queuePreviews`) inside the existing `REPEATABLE READ, READ ONLY` transaction rather than creating a second polling endpoint.
+
+
+## 2026-12-31 — Vendor workspace menu management & outlet profile
+
+- **Decision:** Add `Menu & prices` (`VendorMenu`) and `Stall details` (`VendorProfile`) to the vendor workspace, adapting UX from `design_reference/components/screens/vendor-items-screen.tsx` and `vendor-profile-screen.tsx`.
+- **Money & scope:** Stored item prices as `price_paise` integer (`100..1000000`, ₹1–₹10,000) instead of whole rupees to match ATLAS financial rules. All vendor routes in `server/vendor-workspace.ts` enforce `allow('vendor')` and filter strictly by session `principal(res).vendorId` and `festId`.
+- **UX choices:** Kept `stall_number` read-only (fest-assigned). Included two-step inline `Delete item` confirmation inside the Edit modal alongside the one-tap `Sold out` / `Available` switch. Added optional menu quick-pick chips inside `Dynamic order QR` on `Collect & Soundbox`.

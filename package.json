@@ -17,6 +17,7 @@
     "db:seed": "node --env-file=.env server/seed.ts",
     "db:seed:pearl27": "node --env-file=.env server/seed-pearl27.ts",
     "db:seed:clubs": "node --env-file=.env server/seed-clubs.ts",
+    "db:seed:demo": "node --env-file-if-exists=.env server/seed-demo.ts",
     "db:reset": "node --env-file=.env server/seed.ts --reset",
     "test": "node --test tests/unit/*.test.ts",
     "test:integration": "node --env-file=.env --test --test-concurrency=1 tests/integration/*.test.ts",
