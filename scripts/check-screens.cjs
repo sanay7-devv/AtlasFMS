@@ -150,8 +150,8 @@ async function ready(p,text){
  assert.equal(await p.getByRole('alert').count(),0,'Unexpected error alert');
 }
 (async()=>{
- const {createApp}=await import('../server/app.ts');const {createPool}=await import('../server/db.ts');const {getConfig}=await import('../server/config.ts');
- const {migrate}=await import('../server/migrate.ts');const {seed}=await import('../server/seed.ts');
+ const {createApp}=await import('../server/app.ts');const {createPool}=await import('../server/shared/db.ts');const {getConfig}=await import('../server/shared/config.ts');
+ const {migrate}=await import('../server/db/migrate.ts');const {seed}=await import('../server/db/seed.ts');
  const url=process.env.TEST_DATABASE_URL;assert.ok(url&&new URL(url).pathname==='/pearlops_test','Requires disposable pearlops_test');
  const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port;
  const config=getConfig({DATABASE_URL:url,APP_ORIGIN:origin,NODE_ENV:'test',DATABASE_TLS:process.env.DATABASE_TLS,COUPON_TOKEN_KEY:randomBytes(32).toString('hex')});

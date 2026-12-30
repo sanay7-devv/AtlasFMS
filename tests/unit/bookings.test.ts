@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingInput } from '../../server/bookings.ts';
-import { daysOfFest,istInstant,overlaps } from '../../client/booking-time.ts';
+import { bookingInput } from '../../server/modules/club/bookings.ts';
+import { daysOfFest,istInstant,overlaps } from '../../client/shared/lib/booking-time.ts';
 
 const booking={id:'00000000-0000-4000-8000-000000000040',venueId:'00000000-0000-4000-8000-000000000031',startsAt:'2026-12-28T09:00:00+05:30',endsAt:'2026-12-28T10:30:00+05:30',purpose:'Rehearsal',headcount:30,requirements:''};
 test('booking schema requires offset, valid interval, integer capacity and rejects role/club injection',()=>{

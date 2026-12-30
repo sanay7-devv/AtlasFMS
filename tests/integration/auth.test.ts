@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApp } from '../../server/app.ts';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { CLUB, OTHER_CLUB, VENDOR, OTHER_VENDOR, DEMO_PASSWORD, seed } from '../../server/seed.ts';
-import { hashToken } from '../../server/security.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { CLUB, FEST, OTHER_CLUB, VENDOR, OTHER_VENDOR, DEMO_PASSWORD, seed } from '../../server/db/seed.ts';
+import { hashToken } from '../../server/shared/security.ts';
+import { resolveAndProvisionGoogleUser } from '../../server/modules/admin/google-allowlist.ts';
 
 test('real PostgreSQL migrations, seed, auth, sessions, origin and scope enforcement', async () => {
   const testUrl=process.env.TEST_DATABASE_URL;
@@ -75,6 +76,88 @@ test('real PostgreSQL migrations, seed, auth, sessions, origin and scope enforce
     assert.equal(stored.rowCount,1);assert.notEqual(stored.rows[0].token_hash,token);
     await pool.query("UPDATE sessions SET created_at=now()-interval '10 hours',expires_at=now()-interval '1 hour' WHERE token_hash=$1",[hashToken(token)]);
     assert.equal((await request('/auth/me',{cookie:attendeeCookie})).status,401);
+
+    // Admin Google allowlist API & role-gated provisioning tests (real PostgreSQL).
+    assert.equal((await request('/admin/google-allowlist',{cookie:cookies.attendee})).status,403);
+    assert.equal((await request('/admin/google-allowlist',{cookie:cookies.admin})).status,200);
+    assert.equal((await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'bad@gmail.com',role:'organiser'}})).status,400);
+    assert.equal((await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'bad@gmail.com',role:'vendor'}})).status,400);
+    assert.equal((await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'bad@gmail.com',role:'admin'}})).status,400);
+
+    // 1. Direct BITS Hyderabad student login creates isolated account & restores on repeat login.
+    const bitsA1=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-a',email:'alice.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in',name:'Alice Demo'});
+    assert.equal(bitsA1.ok,true);
+    if(!bitsA1.ok)throw new Error('expected ok');
+    assert.equal(bitsA1.role,'attendee');
+    assert.equal(bitsA1.created,true);
+
+    const bitsB=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-b',email:'bob.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in',name:'Bob Demo'});
+    assert.equal(bitsB.ok,true);
+    if(!bitsB.ok)throw new Error('expected ok');
+    assert.notEqual(bitsA1.userId,bitsB.userId);
+
+    const bitsA2=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-a',email:'alice.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in',name:'Alice Demo'});
+    assert.equal(bitsA2.ok,true);
+    if(!bitsA2.ok)throw new Error('expected ok');
+    assert.equal(bitsA2.userId,bitsA1.userId);
+    assert.equal(bitsA2.created,false);
+
+    // 2. Concurrent first-time login creates exactly one user row.
+    const [c1,c2]=await Promise.all([
+      resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-race',email:'race.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in',name:'Race Student'}),
+      resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-race',email:'race.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in',name:'Race Student'}),
+    ]);
+    assert.equal(c1.ok && c2.ok,true);
+    if(c1.ok && c2.ok)assert.equal(c1.userId,c2.userId);
+
+    // 3. Unlisted external Gmail and missing hd claim are denied.
+    const deniedExternal=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-ext',email:'stranger@gmail.com',emailVerified:true,hd:'gmail.com'});
+    assert.equal(deniedExternal.ok,false);
+    const deniedSpoof=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-spoof',email:'spoof@hyderabad.bits-pilani.ac.in',emailVerified:true});
+    assert.equal(deniedSpoof.ok,false);
+
+    // 4. Allowlisted outsider, club organiser, and vendor accounts get exact roles & scopes.
+    const addOutsider=await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'guest.reg@gmail.com',label:'Reg Guest',role:'outsider'}});
+    assert.equal(addOutsider.status,201);
+    const outsiderRes=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-out',email:'guest.reg@gmail.com',emailVerified:true,hd:'gmail.com',name:'Registered Guest'});
+    assert.equal(outsiderRes.ok && outsiderRes.role==='outsider',true);
+
+    const addClub=await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'rhythm.lead@gmail.com',label:'Club lead',role:'organiser',clubId:CLUB}});
+    assert.equal(addClub.status,201);
+    const clubRes=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-club',email:'rhythm.lead@gmail.com',emailVerified:true,hd:'gmail.com'});
+    assert.equal(clubRes.ok && clubRes.role==='organiser',true);
+    if(clubRes.ok){
+      const m=(await pool.query('SELECT club_id FROM role_memberships WHERE user_id=$1',[clubRes.userId])).rows[0];
+      assert.equal(m.club_id,CLUB);
+    }
+
+    const addVendor=await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'canteen@gmail.com',label:'Stall owner',role:'vendor',vendorId:VENDOR}});
+    assert.equal(addVendor.status,201);
+    const vendorRes=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-vendor',email:'canteen@gmail.com',emailVerified:true,hd:'gmail.com'});
+    assert.equal(vendorRes.ok && vendorRes.role==='vendor',true);
+    if(vendorRes.ok){
+      const m=(await pool.query('SELECT vendor_id FROM role_memberships WHERE user_id=$1',[vendorRes.userId])).rows[0];
+      assert.equal(m.vendor_id,VENDOR);
+    }
+
+    // 5. Blocked BITS account is denied even with valid hd claim; emailHint is masked (no raw email stored).
+    const blockBits=await request('/admin/google-allowlist',{cookie:cookies.admin,body:{email:'alice.demo@hyderabad.bits-pilani.ac.in',label:'Blocked test',role:'attendee',isBlocked:true}});
+    assert.equal(blockBits.status,201);
+    const blockedItem=(await blockBits.json()).item;
+    assert.equal(blockedItem.emailHint,'al***@hyderabad.bits-pilani.ac.in');
+    const blockedAttempt=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-a',email:'alice.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in'});
+    assert.equal(blockedAttempt.ok,false);
+
+    // Raw Gmail is never stored in users or google_allowlist.
+    const rawCount=(await pool.query("SELECT count(*)::int AS c FROM users WHERE email LIKE '%@gmail.com%' OR email LIKE '%@hyderabad.bits-pilani.ac.in%'")).rows[0].c;
+    assert.equal(rawCount,0);
+
+    // Admin can delete allowlist entries via DELETE.
+    const delRes=await fetch(base+'/admin/google-allowlist/'+blockedItem.id,{method:'DELETE',headers:{Cookie:cookies.admin,Origin:config.appOrigin}});
+    assert.equal(delRes.status,200);
+    const restoredAlice=await resolveAndProvisionGoogleUser(pool,FEST,{sub:'sub-bits-a',email:'alice.demo@hyderabad.bits-pilani.ac.in',emailVerified:true,hd:'hyderabad.bits-pilani.ac.in'});
+    assert.equal(restoredAlice.ok && restoredAlice.userId===bitsA1.userId,true);
+
     assert.equal((await request('/auth/logout',{body:{},cookie:cookies.admin})).status,200);
     assert.equal((await request('/auth/me',{cookie:cookies.admin})).status,401);
   }finally{

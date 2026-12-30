@@ -12,10 +12,10 @@ function playwright(){
 }
 (async()=>{
   const {createApp}=await import('../server/app.ts');
-  const {createPool}=await import('../server/db.ts');
-  const {getConfig}=await import('../server/config.ts');
-  const {migrate}=await import('../server/migrate.ts');
-  const {seed}=await import('../server/seed.ts');
+  const {createPool}=await import('../server/shared/db.ts');
+  const {getConfig}=await import('../server/shared/config.ts');
+  const {migrate}=await import('../server/db/migrate.ts');
+  const {seed}=await import('../server/db/seed.ts');
   const url=process.env.TEST_DATABASE_URL;
   assert.ok(url,'TEST_DATABASE_URL is required');
   assert.equal(new URL(url).pathname,'/pearlops_test');

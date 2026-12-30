@@ -6,7 +6,7 @@ import {
   rankVoice,
   stopSoundboxAudio,
   type VoiceLike,
-} from '../../client/soundbox-audio.ts';
+} from '../../client/shared/lib/soundbox-audio.ts';
 
 test('formatPaymentAnnouncement handles whole rupees, singular rupee, paise, and whitespace', () => {
   assert.equal(formatPaymentAnnouncement(12000, 'Asha Rao'), 'Received 120 rupees from Asha Rao.');

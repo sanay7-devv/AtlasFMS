@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createApp } from '../../server/app.ts';
-import { getConfig } from '../../server/config.ts';
-import { createPool } from '../../server/db.ts';
-import { migrate } from '../../server/migrate.ts';
-import { DEMO_PASSWORD, demoVenues, FEST, seed } from '../../server/seed.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { DEMO_PASSWORD, demoVenues, FEST, seed } from '../../server/db/seed.ts';
 
 test('notifications, event proposals, outsider/student passes, show-gate idempotency and admin read views', async () => {
   const url = process.env.TEST_DATABASE_URL;

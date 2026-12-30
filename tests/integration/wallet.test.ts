@@ -4,12 +4,12 @@ import { once } from 'node:events';
 import { randomBytes,randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createApp } from '../../server/app.ts';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { seed,FEST,VENDOR,OTHER_VENDOR,DEMO_PASSWORD,demoUsers } from '../../server/seed.ts';
-import { hashPassword,hashToken } from '../../server/security.ts';
-import { newCouponCode } from '../../server/coupon-code.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { seed,FEST,VENDOR,OTHER_VENDOR,DEMO_PASSWORD,demoUsers } from '../../server/db/seed.ts';
+import { hashPassword,hashToken } from '../../server/shared/security.ts';
+import { newCouponCode } from '../../server/shared/coupon-code.ts';
 
 test('real PostgreSQL wallet idempotency, competing debits, coupon scope/expiry and exactly-once settlement',async()=>{
   const url=process.env.TEST_DATABASE_URL;assert.ok(url);assert.equal(new URL(url).pathname,'/pearlops_test');

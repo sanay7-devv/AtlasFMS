@@ -4,24 +4,25 @@ import { OAuth2Client } from 'google-auth-library';
 import { createHash, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { z } from 'zod';
-import type { Config } from './config.ts';
-import { transaction } from './db.ts';
+import type { Config } from './shared/config.ts';
+import { transaction } from './shared/db.ts';
 import { canAccessScope, constantEqual, correctOrigin, hashPassword, hashToken, isSyntheticEmail,
-  passwordPolicyError, randomToken, readCookie, summarizeDevice, validToken, verifyPassword, type Role } from './security.ts';
-import { FEST } from './seed.ts';
-import { ApiError, forbidden, principal, parse, type Principal } from './http.ts';
-import { bookingRoutes } from './bookings.ts';
-import { walletRoutes } from './wallet.ts';
-import { attendanceRoutes } from './attendance.ts';
-import { eventRoutes } from './events.ts';
-import { announcementRoutes } from './announcements.ts';
-import { notificationRoutes } from './notifications.ts';
-import { adminReadRoutes } from './admin-pages.ts';
-import { transferRoutes } from './transfers.ts';
-import { vendorPayRoutes } from './vendor-pay.ts';
-import { vendorWorkspaceRoutes } from './vendor-workspace.ts';
-import { settingsRoutes } from './settings.ts';
-import { fundsRoutes } from './funds.ts';
+  passwordPolicyError, randomToken, readCookie, summarizeDevice, validToken, verifyPassword, type Role } from './shared/security.ts';
+import { FEST } from './db/seed.ts';
+import { ApiError, forbidden, principal, parse, type Principal } from './shared/http.ts';
+import { bookingRoutes } from './modules/club/bookings.ts';
+import { walletRoutes } from './modules/student/wallet.ts';
+import { attendanceRoutes } from './modules/attendance/attendance.ts';
+import { eventRoutes } from './modules/events/events.ts';
+import { announcementRoutes } from './modules/common/announcements.ts';
+import { notificationRoutes } from './modules/common/notifications.ts';
+import { adminReadRoutes } from './modules/admin/admin-pages.ts';
+import { transferRoutes } from './modules/student/transfers.ts';
+import { vendorPayRoutes } from './modules/vendor/vendor-pay.ts';
+import { vendorWorkspaceRoutes } from './modules/vendor/vendor-workspace.ts';
+import { settingsRoutes } from './modules/common/settings.ts';
+import { fundsRoutes } from './modules/club/funds.ts';
+import { googleAllowlistRoutes, resolveAndProvisionGoogleUser } from './modules/admin/google-allowlist.ts';
 
 const accountColumns = `u.id, u.display_name AS "displayName", u.email, u.bio, u.avatar_data_url AS "avatarDataUrl", m.fest_id AS "festId",
   m.role, m.club_id AS "clubId", m.vendor_id AS "vendorId"`;
@@ -173,7 +174,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.search = new URLSearchParams({
       client_id: config.google.clientId, redirect_uri: config.google.redirectUri,
-      response_type: 'code', scope: 'openid', state, nonce,
+      response_type: 'code', scope: 'openid email profile', state, nonce,
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256', prompt: 'select_account',
     }).toString();
@@ -181,6 +182,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   });
   app.get('/api/auth/google/callback', limiter(12,15*60_000), async (req,res) => {
     const fail = () => res.redirect(config.appOrigin + '/?auth=google-failed');
+    const deny = () => res.redirect(config.appOrigin + '/?auth=google-denied');
     if (!oauth || !config.google) return fail();
     try {
       const state = req.query.state, code = req.query.code;
@@ -195,14 +197,31 @@ export async function createApp(pool: pg.Pool, config: Config) {
       const { tokens } = await oauth.getToken({ code, codeVerifier: flow.verifier, redirect_uri: config.google.redirectUri });
       if (!tokens.id_token) return fail();
       const ticket = await oauth.verifyIdToken({ idToken: tokens.id_token, audience: config.google.clientId });
-      const payload = ticket.getPayload() as (ReturnType<typeof ticket.getPayload> & { nonce?: string }) | undefined;
-      if (!payload || payload.sub !== config.google.subject || payload.nonce !== flow.nonce) return fail();
-      const identity = await pool.query<{ id: string; fest_id: string }>(`SELECT u.id, m.fest_id FROM identities i JOIN users u ON u.id=i.user_id
-        ${accountJoin} WHERE i.provider='google' AND i.subject=$1 AND u.disabled_at IS NULL AND m.role='attendee'`,[payload.sub]);
-      if (!identity.rows[0]) return fail();
-      await startSession(req,res,identity.rows[0].id,identity.rows[0].fest_id,readCookie(req.headers.cookie,SESSION),true);
+      const payload = ticket.getPayload() as (ReturnType<typeof ticket.getPayload> & {
+        nonce?: string;
+        email?: string;
+        email_verified?: boolean;
+        hd?: string;
+        name?: string;
+      }) | undefined;
+      if (!payload || !payload.sub || payload.nonce !== flow.nonce ||
+          payload.email_verified !== true || typeof payload.email !== 'string') return fail();
+      const resolved = await resolveAndProvisionGoogleUser(
+        pool,
+        FEST,
+        {
+          sub: payload.sub,
+          email: payload.email,
+          emailVerified: payload.email_verified,
+          hd: payload.hd,
+          name: payload.name,
+        },
+        config.google.subject,
+      );
+      if (!resolved.ok) return deny();
+      await startSession(req,res,resolved.userId,resolved.festId,readCookie(req.headers.cookie,SESSION),true);
       return res.redirect(config.appOrigin + '/');
-    } catch { return fail(); } // Never log OAuth code, token or provider response.
+    } catch { return fail(); } // Never log OAuth code, token, email, subject or provider response.
   });
 
   app.get('/api/workspace', authenticate, async (_req,res) => {
@@ -240,6 +259,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api',vendorPayRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',vendorWorkspaceRoutes(pool,authenticate,allow));
   app.use('/api',fundsRoutes(pool,authenticate,allow));
+  app.use('/api',googleAllowlistRoutes(pool,authenticate,allow));
   app.use('/api',settingsRoutes(pool,authenticate,res => res.clearCookie(SESSION,cookieOptions(config))));
   app.use('/api', (_req,res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
   app.use((error: unknown,_req: Request,res: Response,_next: NextFunction) => {

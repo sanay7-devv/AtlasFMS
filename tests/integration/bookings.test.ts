@@ -4,11 +4,11 @@ import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createApp } from '../../server/app.ts';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { seed, FEST, OTHER_CLUB, demoVenues, DEMO_PASSWORD } from '../../server/seed.ts';
-import { hashPassword } from '../../server/security.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { seed, FEST, OTHER_CLUB, demoVenues, DEMO_PASSWORD } from '../../server/db/seed.ts';
+import { hashPassword } from '../../server/shared/security.ts';
 
 test('real PostgreSQL scoped venue requests, decisions, history, audit, lock and interval invariants',async()=>{
   const url=process.env.TEST_DATABASE_URL;

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.ts';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { DEMO_PASSWORD, demoVenues, FEST, seed } from '../../server/seed.ts';
-import { seedClubsAndAdmins } from '../../server/seed-clubs.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { DEMO_PASSWORD, demoVenues, FEST, seed } from '../../server/db/seed.ts';
+import { seedClubsAndAdmins } from '../../server/db/seed-clubs.ts';
 
 test('real PostgreSQL multi-club isolation, funds/bills 10% safe margin, conflict check and 48h cancellation', async () => {
   const testUrl = process.env.TEST_DATABASE_URL;

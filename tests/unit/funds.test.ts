@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maxBillAllowedPaise, SAFE_MARGIN_PERCENT } from '../../server/funds.ts';
-import { validateReceiptDataUrl } from '../../server/security.ts';
+import { maxBillAllowedPaise, SAFE_MARGIN_PERCENT } from '../../server/modules/club/funds.ts';
+import { validateReceiptDataUrl } from '../../server/shared/security.ts';
 
 test('fund bill safe margin is 10% rounded down to integer paise', () => {
   assert.equal(SAFE_MARGIN_PERCENT, 10);

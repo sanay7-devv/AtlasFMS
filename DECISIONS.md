@@ -286,3 +286,25 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **Why (trade-off):** Free student QRs (and free outsider events) no longer reduce available seats when clicking **Get entry QR** — seats decrement by 1 only when verified and confirmed at the gate (`POST /gate/show-checkin`). Paid outsider passes (`fee_paid_paise > 0`) still reserve a seat at purchase so no outsider pays from their mock wallet and gets turned away at the gate, without double-counting when they check in.
 - **Concurrency safety:** `POST /gate/show-checkin` locks `fest_events FOR UPDATE` *before* `event_passes FOR UPDATE` (matching `POST /events/:id/register` lock order to prevent deadlocks), checks idempotency before capacity, and rejects free passes with `409 EVENT_FULL` once `occupiedCount >= capacity`. `POST /gate/show-verify` also returns `409 EVENT_FULL` for free passes when full.
 - **UI transparency:** Event cards in `client/Events.tsx`, `client/StudentHome.tsx`, and `client/Landing.tsx` display a secondary `QRs issued` count alongside `remainingSeats`.
+
+
+## 31 Dec 2026 — Role-gated Google sign-in, PostgreSQL allowlist & Admin UI
+
+- **Decision:** Replace the single hard-coded `GOOGLE_TEST_SUBJECT` binding with live PostgreSQL-backed, workspace-aware Google sign-in via `google_allowlist` (`db/migrations/016_google_allowlist.sql`) and `server/google-allowlist.ts`.
+  - Verified `@hyderabad.bits-pilani.ac.in` accounts (`email_verified === true` AND `hd === 'hyderabad.bits-pilani.ac.in'`) enter **Student (`attendee`)** directly unless explicitly flagged `is_blocked = true`.
+  - **Club (`organiser`)** and **Vendor (`vendor`)** require an allowlist entry tied to a valid `club_id` / `vendor_id` in the same fest.
+  - **Registered attendee (`outsider`)** requires an allowlist entry with `role = 'outsider'`.
+  - **Gate / Admin** are intentionally excluded from Google auto-provisioning and remain password-controlled.
+- **Privacy & integrity:** `google_allowlist` stores `sha256(lowercase(email))` (`email_hash`), a masked `email_hint`, and an optional admin `label`; `users.email` keeps a deterministic synthetic `@example.test` alias; returning users always match Google's immutable `sub` claim (never auto-linking by email to password accounts).
+- **Transfers caveat:** Google-only accounts receive `400 NO_PASSWORD_IDENTITY` instead of a misleading `401 INVALID_PASSWORD` when attempting password-verified P2P transfers.
+- **Legacy compatibility:** `GOOGLE_TEST_SUBJECT` remains optional; when set, the original single-subject lock still applies.
+
+
+## 31 Dec 2026 — Workspace & shared directory reorganization (`ui-redesign`)
+
+- **Decision:** Reorganized `client/` (55 flat files + new `AdminGoogleAccess.tsx`) and `server/` (27 flat files + new `google-allowlist.ts`) into workspace/domain and `shared/` folders modeled on `design_reference/` while preserving PERN/Vite architecture and zero behavior changes.
+  - `client/shared/{components,lib,styles}` + `client/workspaces/{public,student,club,vendor,attendance,admin,announcements,settings}`; kept `client/main.tsx` and `client/design/` in place.
+  - `server/shared/`, `server/db/`, and `server/modules/{student,club,vendor,events,attendance,admin,common}`; kept `server/app.ts` and `server/index.ts` in place.
+- **Why pure move first:** Kept multi-role `Attendance.tsx` intact under `client/workspaces/attendance/` to avoid mixing file moves with component splits; splitting can happen cleanly in a later PR.
+- **Sync with `main`:** Fetched `origin/main` (`97bdee8`, PR #3 merge of `bd843f3`) and fast-forwarded `ui-redesign` onto `97bdee8` before moving files so there are zero merge conflicts with `origin/main` and no commits pushed to `main`.
+- **Known untouched hygiene items:** Duplicate `008_` migration prefixes in `db/migrations/` were left untouched to avoid breaking applied `schema_migrations` checksums.

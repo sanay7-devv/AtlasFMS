@@ -6,12 +6,12 @@ import {
   encryptVendorPayCode,
   newVendorPayCode,
   vendorPayPattern,
-} from '../../server/vendor-pay-code.ts';
-import { couponPattern } from '../../server/coupon-code.ts';
-import { transferPattern } from '../../server/transfer-code.ts';
-import { hashToken } from '../../server/security.ts';
-import { vendorPayConfirmInput, verificationCodeFromId } from '../../server/vendor-pay.ts';
-import { newVendorPayCode as newCode } from '../../server/vendor-pay-code.ts';
+} from '../../server/shared/vendor-pay-code.ts';
+import { couponPattern } from '../../server/shared/coupon-code.ts';
+import { transferPattern } from '../../server/shared/transfer-code.ts';
+import { hashToken } from '../../server/shared/security.ts';
+import { vendorPayConfirmInput, verificationCodeFromId } from '../../server/modules/vendor/vendor-pay.ts';
+import { newVendorPayCode as newCode } from '../../server/shared/vendor-pay-code.ts';
 
 test('vendor payment QR uses distinct VND1 namespace and AES-256-GCM identity binding', () => {
   const key = randomBytes(32);

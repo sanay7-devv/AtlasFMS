@@ -4,7 +4,7 @@ import {
   ANNOUNCEMENT_ROLES,
   createAnnouncementInput,
   updateAnnouncementInput,
-} from '../../server/announcements.ts';
+} from '../../server/modules/common/announcements.ts';
 
 describe('announcement validation', () => {
   it('accepts valid create input and normalizes whitespace and duplicate roles', () => {

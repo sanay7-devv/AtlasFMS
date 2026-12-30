@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.ts';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
-import { migrate } from '../../server/migrate.ts';
-import { DEMO_PASSWORD, seed } from '../../server/seed.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { DEMO_PASSWORD, seed } from '../../server/db/seed.ts';
 
 test('real PostgreSQL QR inter-wallet transfers: step-up password, deadlock-free A<->B concurrency, idempotency, cap, and safe admin reversal', async () => {
   const url = process.env.TEST_DATABASE_URL;

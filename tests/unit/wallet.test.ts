@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes,randomUUID } from 'node:crypto';
-import { couponPattern,newCouponCode,encryptCouponCode,decryptCouponCode } from '../../server/coupon-code.ts';
-import { hashToken } from '../../server/security.ts';
-import { issueInput,topupInput } from '../../server/wallet.ts';
-import { getConfig } from '../../server/config.ts';
-import { toPaise,rupees } from '../../client/money.ts';
+import { couponPattern,newCouponCode,encryptCouponCode,decryptCouponCode } from '../../server/shared/coupon-code.ts';
+import { hashToken } from '../../server/shared/security.ts';
+import { issueInput,topupInput } from '../../server/modules/student/wallet.ts';
+import { getConfig } from '../../server/shared/config.ts';
+import { toPaise,rupees } from '../../client/shared/lib/money.ts';
 
 test('coupon token opaque, authenticated encryption, hash integrity and identity binding',()=>{
   const key=randomBytes(32),id=randomUUID(),code=newCouponCode();

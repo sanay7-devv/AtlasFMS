@@ -1,11 +1,11 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { createPool } from '../../server/db.ts';
-import { getConfig } from '../../server/config.ts';
+import { createPool } from '../../server/shared/db.ts';
+import { getConfig } from '../../server/shared/config.ts';
 import { createApp } from '../../server/app.ts';
-import { migrate } from '../../server/migrate.ts';
-import { DEMO_PASSWORD, FEST, seed } from '../../server/seed.ts';
+import { migrate } from '../../server/db/migrate.ts';
+import { DEMO_PASSWORD, FEST, seed } from '../../server/db/seed.ts';
 
 const origin = 'http://localhost:5173';
 
