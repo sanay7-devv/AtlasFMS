@@ -39,11 +39,10 @@ import {
 import { applyMode, applyTheme, readMode, readTheme } from './appearance';
 import { BookingRequests } from './Bookings';
 import { Wallet } from './Wallet';
-import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory } from './Attendance';
+import { AttendeePass, GuestInvitation, GuestAdmin, GateCheckin, GateHistory, Dashboard } from './Attendance';
 import { EventsCatalog, EventProposals, ShowGateCheckin } from './Events';
 import { Landing } from './Landing';
 import { StudentHome } from './StudentHome';
-import { AdminHome } from './AdminHome';
 import { AdminAttendance, AdminAudit, AdminRooms, AdminSales } from './AdminPages';
 import { AdminTransfers } from './Transfers';
 import { VendorPaymentQR, VendorPaymentsHistory } from './VendorSoundbox';
@@ -109,7 +108,6 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'announcements', label: 'Announcements', shortLabel: 'Notices', icon: () => <MegaphoneIcon /> },
   ],
   admin: [
-    { page: 'home', label: 'Home', shortLabel: 'Home', icon: () => <HomeIcon /> },
     { page: 'venues', label: 'Venue timetable', shortLabel: 'Timetable', icon: () => <CalendarIcon /> },
     { page: 'requests', label: 'Approvals', shortLabel: 'Approvals', icon: () => <InboxIcon /> },
     { page: 'admin-funds', label: 'Funds & bills', shortLabel: 'Funds', icon: () => <WalletIcon /> },
@@ -121,10 +119,11 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
     { page: 'admin-rooms', label: 'Rooms & venues', shortLabel: 'Rooms', icon: () => <StoreIcon /> },
     { page: 'guests', label: 'Guests & logistics', shortLabel: 'Guests', icon: () => <GuestIcon /> },
     { page: 'admin-audit', label: 'Audit log', shortLabel: 'Audit', icon: () => <HistoryIcon /> },
+    { page: 'dashboard', label: 'Fest overview', shortLabel: 'Metrics', icon: () => <ChartIcon /> },
     { page: 'people', label: 'Demo accounts', shortLabel: 'Accounts', icon: () => <UsersIcon /> },
   ],
 };
-const defaultPage: Record<Role, Page> = { attendee: 'home', outsider: 'home', organiser: 'home', vendor: 'scan', gate: 'gate', admin: 'home' };
+const defaultPage: Record<Role, Page> = { attendee: 'home', outsider: 'home', organiser: 'home', vendor: 'scan', gate: 'gate', admin: 'requests' };
 
 const demoDesks: { role: Role; label: string; subtitle: string }[] = [
   { role: 'attendee', label: 'Student', subtitle: 'Wallet, coupons & entry pass' },
@@ -410,17 +409,6 @@ function Workspace({
     const festStatus = <p role="status">{workspaceError ? 'Fest information unavailable. Retry workspace.' : 'Loading fest information.'}</p>;
     switch (page) {
       case 'home':
-        if (user.role === 'admin') {
-          return (
-            <AdminHome
-              displayName={user.displayName}
-              festName={fest?.name ?? "ATLAS '27"}
-              searchQuery={searchQuery}
-              onNavigate={target => navigate(target)}
-              onControlsChanged={() => setWorkspaceRetry(n => n + 1)}
-            />
-          );
-        }
         if (user.role === 'organiser') {
           return (
             <ClubHome
@@ -455,16 +443,7 @@ function Workspace({
       case 'proshow': return <ShowGateCheckin category="proshow"/>;
       case 'comedy': return <ShowGateCheckin category="comedy"/>;
       case 'attendance': return <GateHistory/>;
-      case 'dashboard':
-        return (
-          <AdminHome
-            displayName={user.displayName}
-            festName={fest?.name ?? "ATLAS '27"}
-            searchQuery={searchQuery}
-            onNavigate={target => navigate(target)}
-            onControlsChanged={() => setWorkspaceRetry(n => n + 1)}
-          />
-        );
+      case 'dashboard': return <Dashboard onControlsChanged={() => setWorkspaceRetry(n => n + 1)}/>;
       case 'admin-sales': return <AdminSales searchQuery={searchQuery}/>;
       case 'admin-transfers': return <AdminTransfers searchQuery={searchQuery}/>;
       case 'admin-attendance': return <AdminAttendance searchQuery={searchQuery}/>;
