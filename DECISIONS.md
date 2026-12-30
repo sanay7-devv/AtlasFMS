@@ -235,3 +235,10 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 
 - Allowed body-less `DELETE` requests in `server/app.ts` to omit `Content-Type: application/json` while still requiring exact `Origin` CSRF validation on all non-GET/HEAD/OPTIONS mutations (and still requiring JSON when a `DELETE` request includes a body).
 - Expanded `scripts/check-screens.cjs`, `scripts/check-bookings.cjs`, and `scripts/check-wallet.cjs` to exercise the current live UI (ClubHome, Timetable, ClubRequestRoom, ClubFunds, AdminFunds, AdminTransfers, VendorPaymentQR/Soundbox, StudentScanPay, and Announcements) rather than legacy selectors.
+
+## 30 Dec 2026 — Unified single-project Vercel deployment (`atlas-fms`)
+
+- **Architecture choice**: Selected a single unified Vercel project (`atlas-fms`, linked to `sanay7-devv/AtlasFMS` `main`) serving both the Vite SPA (`dist/web`) and the Express API (`/api/*` via `api/index.js`) on one origin, rather than splitting frontend and backend deployments.
+- **Why**: Preserves strict same-origin `SameSite=Lax` HttpOnly session cookies and exact `Origin` CSRF validation (`server/app.ts`) without permissive CORS or cross-site cookie workarounds, keeps hosting within the ₹0 Hobby tier, and provides one preview URL per push.
+- **Known serverless trade-offs**: `express-rate-limit` falls back to per-instance memory on serverless cold starts, and production requires external managed PostgreSQL (`DATABASE_URL` + `DATABASE_TLS=1`), `APP_ORIGIN`, `TRUST_PROXY=1`, `COUPON_TOKEN_KEY`, and `NODE_ENV=production` configured in Vercel environment variables.
+
