@@ -26,7 +26,9 @@ const screens={
  ],
  vendor:[
   ['Collect & Soundbox','Collect payment','Static stall QR'],
+  ['Menu & prices','Menu & prices','+ Add an item'],
   ['Payment history','Payment history','Recent payments'],
+  ['Stall details','Stall details','Outlet information'],
   ['Announcements','Announcements','Refresh'],
  ],
  gate:[
@@ -88,6 +90,8 @@ async function fixture(page){
   if(p==='/wallet')return respond({balancePaise:0,vendors:[vendor],entries:[],coupons:[]});
   if(p==='/entry/pass')return respond(pass);
   if(p==='/vendor/payment-qr/static')return respond({qrId:'qr-1',code:'VND1:FIXTURE-QR-NOT-REAL',mode:'static',vendorName:vendor.name});
+  if(p==='/vendor/profile')return respond({vendor:{...vendor,stallNumber:'S-01',category:'Snacks & tea',zone:'Chai Chowk',nearestGate:'Main Gate',openTime:'09:00',closeTime:'22:00',contactPhone:null,description:'Demo stall'}});
+  if(p==='/vendor/items')return respond({items:[]});
   if(p==='/vendor/soundbox/latest')return respond({payments:[],serverTime:new Date().toISOString()});
   if(p==='/vendor/payments')return respond({totalPaise:'0',count:0,legacyTotalPaise:'0',legacyCount:0,items:[]});
   if(p==='/vendor/redemptions')return respond({totalPaise:'0',count:'0',items:[]});

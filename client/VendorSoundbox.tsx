@@ -17,12 +17,21 @@ type QrPayload = {
   expiresAt?: string;
 };
 
+type PaymentLineItem = {
+  itemName: string;
+  unitPricePaise: number;
+  quantity: number;
+  lineTotalPaise: number;
+};
+
 type SoundboxPayment = {
   id: string;
+  verificationCode?: string;
   amountPaise: number;
   note: string | null;
   payerName: string;
   paidAt: string;
+  items?: PaymentLineItem[];
 };
 
 type QuickMenuItem = {
@@ -365,7 +374,20 @@ export function VendorPaymentQR() {
             <p className="soundbox-overlay-label">Payment received</p>
             <strong className="soundbox-overlay-amount">{rupees(alertPayment.amountPaise)}</strong>
             <p className="soundbox-overlay-payer">From {alertPayment.payerName}</p>
-            {alertPayment.note && <p className="soundbox-overlay-meta">{alertPayment.note}</p>}
+            {alertPayment.verificationCode && (
+              <span className="soundbox-overlay-code">Code #{alertPayment.verificationCode}</span>
+            )}
+            {alertPayment.items && alertPayment.items.length > 0 && (
+              <ul className="soundbox-overlay-items">
+                {alertPayment.items.map((line, idx) => (
+                  <li key={`${line.itemName}-${idx}`}>
+                    <span>{line.quantity}× {line.itemName}</span>
+                    <strong>{rupees(line.lineTotalPaise)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {alertPayment.note && <p className="soundbox-overlay-meta">Note: {alertPayment.note}</p>}
             <p className="soundbox-overlay-meta">{showInstant(alertPayment.paidAt)} IST</p>
             <button type="button" className="soundbox-dismiss" onClick={() => setAlertPayment(null)}>
               Dismiss
@@ -422,13 +444,27 @@ export function VendorPaymentsHistory() {
               <div className="table-wrap">
                 <table className="numeric-table">
                   <thead>
-                    <tr><th>Payer</th><th>Note</th><th>Paid (IST)</th><th>Amount</th></tr>
+                    <tr><th>Code</th><th>Payer</th><th>Items / note</th><th>Paid (IST)</th><th>Amount</th></tr>
                   </thead>
                   <tbody>
                     {data.items.map(item => (
                       <tr key={item.id}>
+                        <td>
+                          {item.verificationCode ? (
+                            <span className="vendor-code-pill">#{item.verificationCode}</span>
+                          ) : '—'}
+                        </td>
                         <td><strong>{item.payerName}</strong></td>
-                        <td>{item.note ?? '—'}</td>
+                        <td>
+                          {item.items && item.items.length > 0 ? (
+                            <div className="vendor-order-summary">
+                              <span>{item.items.map(line => `${line.quantity}× ${line.itemName}`).join(', ')}</span>
+                              {item.note && <small className="muted">Note: {item.note}</small>}
+                            </div>
+                          ) : (
+                            item.note ?? '—'
+                          )}
+                        </td>
                         <td>{showInstant(item.paidAt)} IST</td>
                         <td>{rupees(item.amountPaise)}</td>
                       </tr>

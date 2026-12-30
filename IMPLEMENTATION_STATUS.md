@@ -340,3 +340,9 @@ V1 is the present checkout, including UI migration steps 1-3, not a reconstructi
 - **Implemented:** Migration `db/migrations/014_vendor_menu_and_profile.sql` (outlet metadata columns on `vendors` + `vendor_items` table), demo seed in `server/seed.ts`, scoped Express API in `server/vendor-workspace.ts` (`/api/vendor/profile`, `/api/vendor/items`), React UI in `client/VendorMenu.tsx`, `client/VendorProfile.tsx`, `client/vendor-workspace.css`, navigation & live header rename sync in `client/main.tsx`, `ListIcon` in `client/icons.tsx`, and quick-pick menu chips in `client/VendorSoundbox.tsx`.
 - **Verified:** `npm run build`, `npm run lint`, and `npm test` (32/32 unit tests) exit 0.
 - **Pending:** `npm run db:migrate`, `npm run db:seed`, and `tests/integration/vendor-workspace.test.ts` (blocked by sandbox DNS to Neon PostgreSQL). Manual UI walkthrough pending after migration.
+
+
+## 31 Dec 2026 — Student item selection, notes & vendor verification
+
+- **Implemented:** Migration `db/migrations/015_vendor_payment_items.sql` (applied to Neon PostgreSQL), server-side itemized pricing & `vendor_payment_items` snapshot in `server/vendor-pay.ts`, menu picker / custom-amount tabs / note / verification code in `client/StudentScanPay.tsx`, itemized display & verification code on the green Soundbox overlay and Payment history in `client/VendorSoundbox.tsx`.
+- **Verified:** `npm run build`, `npm run lint`, `npm test` (33/33 unit tests), and `npm run db:migrate` on Neon all exit 0.

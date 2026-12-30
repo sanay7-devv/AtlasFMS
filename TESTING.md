@@ -421,3 +421,9 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
 
 - `npm run build && npm run lint && npm test` — PASS (32/32 unit tests, including 3 new `tests/unit/vendor-workspace.test.ts` checks; Vite client build `573.45 kB` minified / `173.22 kB` gzip with existing >500 kB chunk warning).
 - `npm run db:migrate`, `npm run db:seed`, and `node --env-file=.env --test tests/integration/vendor-workspace.test.ts` — BLOCKED in sandbox (`ENOTFOUND ep-odd-frog-bs45gqhy-pooler.c-7.ap-southeast-1.aws.neon.tech`). Pending verification in user terminal against Neon / disposable `pearlops_test`.
+
+
+## 31 Dec 2026 — Student itemized selection, notes & vendor verification
+
+- `npm run build && npm run lint && npm test` — PASS (33/33 unit tests, including `vendor payment itemized confirm input and verification code formatting`; Vite client build `577.98 kB` minified / `174.59 kB` gzip).
+- `npm run db:migrate` — PASS on Neon PostgreSQL (`015_vendor_payment_items.sql` applied cleanly).

@@ -263,3 +263,9 @@ Candidate approved publishing the current verified snapshot to private AtlasFMS.
 - **Decision:** Add `Menu & prices` (`VendorMenu`) and `Stall details` (`VendorProfile`) to the vendor workspace, adapting UX from `design_reference/components/screens/vendor-items-screen.tsx` and `vendor-profile-screen.tsx`.
 - **Money & scope:** Stored item prices as `price_paise` integer (`100..1000000`, ₹1–₹10,000) instead of whole rupees to match ATLAS financial rules. All vendor routes in `server/vendor-workspace.ts` enforce `allow('vendor')` and filter strictly by session `principal(res).vendorId` and `festId`.
 - **UX choices:** Kept `stall_number` read-only (fest-assigned). Included two-step inline `Delete item` confirmation inside the Edit modal alongside the one-tap `Sold out` / `Available` switch. Added optional menu quick-pick chips inside `Dynamic order QR` on `Collect & Soundbox`.
+
+
+## 2026-12-31 — Itemized vendor QR payments & verification codes
+
+- **Decision:** Store immutable line-item snapshots in `vendor_payment_items` (`item_name`, `unit_price_paise`, `quantity`, `line_total_paise`) and derive a 4-character verification code (`#A7K2`) from the payment UUID for fast verbal counter verification.
+- **Security & integrity:** On static stall QRs, when `items[]` are provided, the server locks referenced `vendor_items` rows with `FOR SHARE`, enforces `available = true` and `expectedUnitPricePaise` (`409 PRICE_CHANGED` / `409 ITEM_UNAVAILABLE`), and computes the exact charge server-side in integer paise.

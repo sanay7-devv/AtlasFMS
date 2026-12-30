@@ -31,7 +31,7 @@ export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubj
       const db = await client.query('SELECT current_database() AS name');
       if (!/^pearlops_(dev|test)$/.test(db.rows[0].name) || process.env.NODE_ENV === 'production' ||
           process.env.ALLOW_DEMO_RESET !== '1') throw new Error('Demo reset refused');
-      await client.query('TRUNCATE announcements, reimbursement_bills, fund_requests, event_slots, event_passes, fest_events, checkins, entry_passes, guests, vendor_items, vendor_payments, vendor_payment_qrs, wallet_transfers, wallet_transfer_tokens, coupon_redemptions, wallet_entries, coupons, wallets, booking_requests, venues, audit_events, oauth_states, sessions, identities, role_memberships, users, clubs, vendors, fests RESTART IDENTITY');
+      await client.query('TRUNCATE announcements, reimbursement_bills, fund_requests, event_slots, event_passes, fest_events, checkins, entry_passes, guests, vendor_payment_items, vendor_items, vendor_payments, vendor_payment_qrs, wallet_transfers, wallet_transfer_tokens, coupon_redemptions, wallet_entries, coupons, wallets, booking_requests, venues, audit_events, oauth_states, sessions, identities, role_memberships, users, clubs, vendors, fests RESTART IDENTITY');
     }
     await client.query(`INSERT INTO fests(id,name,starts_at,ends_at)
       VALUES($1,'ATLAS Demo Fest',date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata',

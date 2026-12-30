@@ -96,3 +96,18 @@ Routes: admin GET/POST /api/admin/guests and GET /api/admin/guests/:id/invitatio
 ## Phase 6 hardening (real regression gate passed)
 
 Built Express serves the Vite output at its local loopback origin as well as JSON API routes. Dev Vite proxy remains unchanged. Demo duration is configurable on first seed or explicit guarded reset; ordinary reseed never rewrites existing dates. API transport has a 15-second timeout; uncertain mutations are not treated as noncommits. Wallet recovery uses a non-secret, tab-session operation identifier and payload scoped to the current account and fest; fresh operations are blocked while an uncertain one exists. Server-side locking and receipt reconstruction remain authoritative.
+
+
+## Modules added after Phase 6 (migrations `006`–`014`, verified 31 Dec 2026)
+
+| Migration | Server module | Key routes & invariants |
+|---|---|---|
+| `006_fest_controls.sql` | `server/attendance.ts` | Admin `POST /api/admin/fest-controls` (`closed_at`, `entry_paused_at`); 60-day default demo window |
+| `007_events_and_show_passes.sql`, `008_pearl27_events_and_proposals.sql`, `009_event_pass_checkin_idempotency.sql` | `server/events.ts`, `server/seed-pearl27.ts` | Public read-only `GET /api/public/events`, student (free) vs `outsider` (paid) event/show registration with `FOR UPDATE` seat cap + waitlist, club multi-slot proposals & deadlock-free admin publish, category-strict `POS1:` check-in with `checked_request_id` idempotency and expiry check |
+| `008_wallet_transfers.sql` | `server/transfers.ts`, `server/transfer-code.ts` | Short-lived single-use `TRF1:` peer QR transfers, step-up password confirmation, deadlock-free wallet row locking, and safe admin reversal |
+| `010_account_settings_and_sessions.sql` | `server/settings.ts` | Profile/bio/avatar validation (PNG/JPEG/WebP magic bytes), password policy change & session revocation, unified account/activity history |
+| `011_clubs_funds_reimbursements.sql` | `server/funds.ts`, `server/seed-clubs.ts` | Multi-club isolation, 48h booking cancellation rule, mandatory prior approved fund requests, reimbursement bills with 10% safe margin & PNG/JPEG/WebP/PDF receipt validation |
+| `012_vendor_qr_soundbox.sql` | `server/vendor-pay.ts`, `server/vendor-pay-code.ts` | Vendor-displayed static & single-use dynamic order `VND1:` QRs, student scan & pay, 2s Soundbox payment polling |
+| `013_announcements.sql` | `server/announcements.ts` | Role-targeted fest announcements, draft/published lifecycle, pin/hide/edit/delete (body-less `DELETE` allowed with exact `Origin`), audit trail |
+| `014_vendor_menu_and_profile.sql` | `server/vendor-workspace.ts` | Vendor stall profile editing (unique outlet name per fest, live QR/header sync) & menu CRUD (integer paise, categories, availability toggle, cross-vendor isolation) |
+| Hosted wrapper | `api/index.js`, `vercel.json` | Unified Vercel serverless entry point + SPA rewrite; does **not** run migrations or seeds on cold start |

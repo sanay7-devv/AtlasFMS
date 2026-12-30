@@ -244,3 +244,9 @@ Created a separate Figma file (https://www.figma.com/design/25YjszaivziIDPWKPkop
 
 - Prompt: `/plan` request to add vendor menu management (items, prices, availability) and outlet/stall profile editing (outlet name, details), adapted from `design_reference`.
 - Outcome: Added migration `014_vendor_menu_and_profile.sql`, updated `server/seed.ts`, built `server/vendor-workspace.ts`, registered routes in `server/app.ts`, built `client/VendorMenu.tsx`, `client/VendorProfile.tsx`, `client/vendor-workspace.css`, wired navigation in `client/main.tsx` + `ListIcon` in `client/icons.tsx`, added quick-pick menu chips in `client/VendorSoundbox.tsx`, and added unit & integration tests. Build, lint, and 32/32 unit tests PASS; DB migration/seed/integration test blocked by sandbox DNS restriction.
+
+
+## 2026-12-31 — Student item selection, notes & vendor verification
+
+- Prompt: `/plan` request so students can select vendor menu items and add a note when paying, and vendors can see what was taken to verify orders.
+- Outcome: Added migration `015_vendor_payment_items.sql` (applied to Neon), updated `server/vendor-pay.ts`, `client/StudentScanPay.tsx`, `client/VendorSoundbox.tsx`, `client/soundbox.css`, `server/seed.ts`, and `tests/unit/vendor-pay.test.ts`. Build, lint, 33/33 unit tests, and Neon migration PASS.

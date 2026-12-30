@@ -1,16 +1,18 @@
 # ATLAS - Requirements and phase traceability
 
-Source: original DADU Hackathon brief, https://docs.google.com/document/d/1doimCd0qDqywVCDzXTNvT8eRWkWOnCWwwZ1YULuLRUA/edit (read 23 Dec 2026) and the approved plan.
+Source: original DADU Hackathon brief, https://docs.google.com/document/d/1doimCd0qDqywVCDzXTNvT8eRWkWOnCWwwZ1YULuLRUA/edit (read 23 Dec 2026) and the approved plan. Updated 31 Dec 2026.
 
 | Mandatory requirement | Phase | Acceptance gate | Status |
 |---|---:|---|---|
-| Four or more login roles, distinct permissions | 1 | Seeded attendee, organiser, vendor, gate, admin login; wrong role/scope denial | Real DB API gate passed; organiser/admin Chrome login passed; Google blocked |
-| Availability, request/approve/reject, no double booking | 3 | Valid details, interval boundary, concurrent approvals on PostgreSQL | Candidate real PostgreSQL and Chrome gate passed |
-| Wallet, coupons, QR authenticity, transaction history | 4 | Atomic debit, idempotency, correct merchant, concurrent redemption, replay/forgery denial | Real PostgreSQL concurrency and Chrome gate passed (candidate logfile verified) |
-| Guests, logistics, digital pass/check-in | 5 | Invitations, guest/attendee QR/manual check-in, duplicate safety | Actual PostgreSQL concurrent pass check-in and Chrome workflow passed |
-| Live admin overview | 5 | Real aggregate sales, approved/pending bookings, unique check-ins; no fake charts | Actual SQL totals and Chrome dashboard polling passed |
-| Original responsive experience | 2-5 | Keyboard and mobile/desktop checks, loading/empty/error states | Hybrid approved, 120 preview layout checks; live Phase 3 mobile theme passed; Phase 4 and Phase 5 mobile browser gates passed; final UX refinement pending |
-| Source/setup, architecture, security note, pitch, demo, disclosure | 8 | Reproducible setup and real evidence | Draft documentation exists; Phase 8 submission/deployment checks pending |
+| Four or more login roles, distinct permissions | 1 | Seeded attendee, organiser, vendor, gate, admin + outsider self-registration; wrong role/scope denial | **PASS** (real PostgreSQL + Chrome); Google OIDC `BLOCKED` (no isolated credentials) |
+| Availability, request/approve/reject, no double booking | 3 | Valid details, interval boundary, concurrent approvals on PostgreSQL, 48h cancellation, live conflict check | **PASS** (`bookings.test.ts`, `funds.test.ts`, `check-bookings.cjs`) |
+| Wallet, coupons, QR authenticity, transaction history | 4 | Atomic debit, idempotency, static & dynamic vendor QR (`VND1:`), Soundbox polling, peer `TRF1:` transfers, legacy coupons, replay/forgery denial | **PASS** (`wallet.test.ts`, `vendor-qr-pay.test.ts`, `transfers.test.ts`, `check-wallet.cjs`) |
+| Guests, logistics, digital pass/check-in | 5 | Invitations, guest/attendee QR/manual check-in, show-gate category check + idempotency, duplicate safety | **PASS** (`attendance.test.ts`, `new-flows.test.ts`, `check-attendance.cjs`) |
+| Live admin overview | 5 | Real aggregate sales, approved/pending bookings, unique check-ins, funds/bills, transfers, announcements, audit log; no fake charts | **PASS** (SQL snapshot + polling + `check-screens.cjs`) |
+| Original responsive experience | 2–5 | Multi-palette light/dark/system themes, mobile bottom nav + `More` sheet, desktop sidebar, keyboard/focus, loading/empty/error states | **PASS** (320/390/768/1024/1440px in real Chrome) |
+| Source/setup, architecture, security note, pitch, demo, disclosure | 8 | Reproducible setup and real evidence | Docs updated 31 Dec 2026; final submission packaging & candidate chat links pending |
 
-Rubric: completeness 25%, robustness/security 25%, creativity 20%, UX 15%, feasibility 10%, presentation/documentation 5%. No real payments or personal information; PERN only. Optional innovation only after baseline gate passes.
+Additional implemented modules beyond baseline: club event proposals & admin publish flow (`008_pearl27_events_and_proposals.sql`), account settings/avatar/sessions (`010`), club funds & reimbursement bills with 10% safe margin (`011`), targeted announcements (`013`), vendor menu & stall profile (`014`), and Vercel serverless wrapper (`api/index.js`, `vercel.json`).
+
+Rubric: completeness 25%, robustness/security 25%, creativity 20%, UX 15%, feasibility 10%, presentation/documentation 5%. No real payments or personal information; PERN only.
 
