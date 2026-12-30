@@ -143,9 +143,62 @@ export function attendanceRoutes(pool:pg.Pool,authenticate:RequestHandler,allow:
       const sales=(await db.query(`SELECT coalesce(sum(amount_paise),0)::text AS total,count(*)::int AS count FROM (SELECT amount_paise FROM vendor_payments WHERE fest_id=$1 UNION ALL SELECT amount_paise FROM coupon_redemptions WHERE fest_id=$1) s`,[u.festId])).rows[0];
       const attendance=(await db.query(`SELECT count(*) FILTER(WHERE p.guest_id IS NOT NULL)::int AS guests,count(*) FILTER(WHERE p.attendee_id IS NOT NULL)::int AS attendees,count(*)::int AS total FROM checkins c JOIN entry_passes p ON p.id=c.pass_id WHERE c.fest_id=$1`,[u.festId])).rows[0];
       const merchants=(await db.query(`SELECT v.id,v.name,coalesce(sum(s.amount_paise),0)::text AS total,count(s.amount_paise)::int AS count FROM vendors v LEFT JOIN (SELECT fest_id,vendor_id,amount_paise FROM vendor_payments UNION ALL SELECT fest_id,vendor_id,amount_paise FROM coupon_redemptions) s ON (s.fest_id,s.vendor_id)=(v.fest_id,v.id) WHERE v.fest_id=$1 GROUP BY v.id,v.name ORDER BY v.name`,[u.festId])).rows;
-      const recent=(await db.query(`SELECT action,entity_type,occurred_at,id::text FROM audit_events WHERE fest_id=$1 AND action IN ('booking_approved','booking_rejected','coupon_redeemed','vendor_payment_completed','guest_registered','entry_checked_in','fest_window_closed','fest_window_reopened','attendee_entry_paused','attendee_entry_resumed') ORDER BY occurred_at DESC,id DESC LIMIT 15`,[u.festId])).rows;
+      const recent=(await db.query(`SELECT action,entity_type,occurred_at,id::text FROM audit_events WHERE fest_id=$1 AND action IN ('booking_approved','booking_rejected','coupon_redeemed','vendor_payment_completed','guest_registered','entry_checked_in','fest_window_closed','fest_window_reopened','attendee_entry_paused','attendee_entry_resumed','event_published','event_rejected','fund_requested','fund_approved','fund_rejected','fund_disbursed','bill_submitted','bill_approved','bill_rejected','bill_reimbursed','announcement_published','announcement_hidden') ORDER BY occurred_at DESC,id DESC LIMIT 15`,[u.festId])).rows;
+      const venuesCount=(await db.query<{total:number}>('SELECT count(*)::int AS total FROM venues WHERE fest_id=$1',[u.festId])).rows[0]!.total;
+      const showCheckins=(await db.query<{total:number}>('SELECT count(*)::int AS total FROM event_passes WHERE fest_id=$1 AND checked_at IS NOT NULL',[u.festId])).rows[0]!.total;
+      const pendingProposals=(await db.query<{total:number}>("SELECT count(*)::int AS total FROM fest_events WHERE fest_id=$1 AND status='pending'",[u.festId])).rows[0]!.total;
+      const pendingFunds=(await db.query<{total:number}>("SELECT count(*)::int AS total FROM fund_requests WHERE fest_id=$1 AND status='pending'",[u.festId])).rows[0]!.total;
+      const pendingBills=(await db.query<{total:number}>("SELECT count(*)::int AS total FROM reimbursement_bills WHERE fest_id=$1 AND status='submitted'",[u.festId])).rows[0]!.total;
+      const previewBookings=(await db.query<{id:string;club_name:string;venue_name:string;purpose:string;starts_at:Date}>(
+        `SELECT r.id::text AS id,c.name AS club_name,v.name AS venue_name,r.purpose,r.starts_at
+         FROM booking_requests r
+         JOIN clubs c ON c.id=r.club_id
+         JOIN venues v ON v.id=r.venue_id
+         WHERE r.fest_id=$1 AND r.status='pending'
+         ORDER BY r.created_at ASC
+         LIMIT 3`,
+        [u.festId],
+      )).rows.map(r=>({id:r.id,clubName:r.club_name,venueName:r.venue_name,purpose:r.purpose,startsAt:r.starts_at.toISOString()}));
+      const previewProposals=(await db.query<{id:string;title:string;category:string;venue_name:string;starts_at:Date}>(
+        `SELECT id::text AS id,title,category,venue_name,starts_at
+         FROM fest_events
+         WHERE fest_id=$1 AND status='pending'
+         ORDER BY starts_at ASC
+         LIMIT 3`,
+        [u.festId],
+      )).rows.map(r=>({id:r.id,title:r.title,category:r.category,venueName:r.venue_name,startsAt:r.starts_at.toISOString()}));
+      const previewFunds=(await db.query<{id:string;club_name:string;title:string;requested_paise:number;created_at:Date}>(
+        `SELECT f.id::text AS id,c.name AS club_name,f.title,f.requested_paise,f.created_at
+         FROM fund_requests f
+         JOIN clubs c ON c.id=f.club_id
+         WHERE f.fest_id=$1 AND f.status='pending'
+         ORDER BY f.created_at ASC
+         LIMIT 3`,
+        [u.festId],
+      )).rows.map(r=>({id:r.id,clubName:r.club_name,title:r.title,requestedPaise:r.requested_paise,createdAt:r.created_at.toISOString()}));
+      const previewBills=(await db.query<{id:string;club_name:string;vendor_name:string;amount_paise:number;bill_date:string;created_at:Date}>(
+        `SELECT b.id::text AS id,c.name AS club_name,b.vendor_name,b.amount_paise,b.bill_date::text AS bill_date,b.created_at
+         FROM reimbursement_bills b
+         JOIN clubs c ON c.id=b.club_id
+         WHERE b.fest_id=$1 AND b.status='submitted'
+         ORDER BY b.created_at ASC
+         LIMIT 3`,
+        [u.festId],
+      )).rows.map(r=>({id:r.id,clubName:r.club_name,vendorName:r.vendor_name,amountPaise:r.amount_paise,billDate:r.bill_date,createdAt:r.created_at.toISOString()}));
       const updatedAt=(await db.query('SELECT transaction_timestamp() AS at')).rows[0].at;
-      return {bookings,sales,attendance,merchants,recent,updatedAt,controls:{festClosed:Boolean(fest?.closed_at),closedAt:fest?.closed_at??null,entryPaused:Boolean(fest?.entry_paused_at),entryPausedAt:fest?.entry_paused_at??null}};
+      return {
+        bookings,
+        sales,
+        attendance,
+        merchants,
+        recent,
+        updatedAt,
+        venuesCount,
+        showCheckins,
+        queues:{pendingBookings:bookings.pending,pendingProposals,pendingFunds,pendingBills},
+        queuePreviews:{bookings:previewBookings,proposals:previewProposals,funds:previewFunds,bills:previewBills},
+        controls:{festClosed:Boolean(fest?.closed_at),closedAt:fest?.closed_at??null,entryPaused:Boolean(fest?.entry_paused_at),entryPausedAt:fest?.entry_paused_at??null},
+      };
     });res.json(snapshot);
   });
   return router;

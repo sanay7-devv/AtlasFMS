@@ -5,6 +5,7 @@ import { showInstant } from './booking-time';
 import { rupees, toPaise } from './money';
 import { EmptyState, MetricCard, PageHeader } from './ui';
 import './soundbox.css';
+import './vendor-workspace.css';
 
 type QrPayload = {
   qrId: string;
@@ -22,6 +23,13 @@ type SoundboxPayment = {
   note: string | null;
   payerName: string;
   paidAt: string;
+};
+
+type QuickMenuItem = {
+  id: string;
+  name: string;
+  pricePaise: number;
+  available: boolean;
 };
 
 type VendorPaymentsData = {
@@ -84,6 +92,7 @@ export function VendorPaymentQR() {
   const [qrImg, setQrImg] = useState('');
   const [amount, setAmount] = useState('120');
   const [note, setNote] = useState('');
+  const [menuItems, setMenuItems] = useState<QuickMenuItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [audioOn, setAudioOn] = useState(() => {
@@ -146,6 +155,20 @@ export function VendorPaymentQR() {
 
   useEffect(() => {
     void loadStaticQR();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadMenu() {
+      try {
+        const res = await api<{ items: QuickMenuItem[] }>('/vendor/items');
+        if (active) setMenuItems(res.items.filter(item => item.available));
+      } catch {
+        // Optional helper: leave empty if menu fetch fails.
+      }
+    }
+    void loadMenu();
+    return () => { active = false; };
   }, []);
 
   // Poll every 2s for new confirmed payments to fire the full-screen green Soundbox overlay.
@@ -273,6 +296,26 @@ export function VendorPaymentQR() {
               <label>Order amount (₹)
                 <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} required />
               </label>
+              {menuItems.length > 0 && (
+                <div className="soundbox-menu-picks" role="group" aria-label="Quick pick from menu">
+                  <small className="muted">Quick pick from your menu</small>
+                  <div className="soundbox-menu-picks-row">
+                    {menuItems.slice(0, 8).map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="soundbox-menu-pick"
+                        onClick={() => {
+                          setAmount(String(item.pricePaise / 100));
+                          setNote(item.name.slice(0, 120));
+                        }}
+                      >
+                        {item.name} · {rupees(item.pricePaise)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <label>Order note (optional)
                 <input maxLength={120} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. 2 Cold coffees" />
               </label>

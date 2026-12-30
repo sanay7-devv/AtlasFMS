@@ -19,6 +19,7 @@ import { notificationRoutes } from './notifications.ts';
 import { adminReadRoutes } from './admin-pages.ts';
 import { transferRoutes } from './transfers.ts';
 import { vendorPayRoutes } from './vendor-pay.ts';
+import { vendorWorkspaceRoutes } from './vendor-workspace.ts';
 import { settingsRoutes } from './settings.ts';
 import { fundsRoutes } from './funds.ts';
 
@@ -237,6 +238,7 @@ export async function createApp(pool: pg.Pool, config: Config) {
   app.use('/api',adminReadRoutes(pool,authenticate,allow));
   app.use('/api',transferRoutes(pool,authenticate,allow,config.couponKey));
   app.use('/api',vendorPayRoutes(pool,authenticate,allow,config.couponKey));
+  app.use('/api',vendorWorkspaceRoutes(pool,authenticate,allow));
   app.use('/api',fundsRoutes(pool,authenticate,allow));
   app.use('/api',settingsRoutes(pool,authenticate,res => res.clearCookie(SESSION,cookieOptions(config))));
   app.use('/api', (_req,res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));

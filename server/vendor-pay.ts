@@ -259,6 +259,18 @@ export function vendorPayRoutes(
     const u = principal(res);
     const { code } = parse(verifyInput, req.body);
 
+    const fest = (
+      await pool.query<{ active: boolean; closed_at: Date | null }>(
+        'SELECT clock_timestamp() >= starts_at AND clock_timestamp() < ends_at AND closed_at IS NULL AS active, closed_at FROM fests WHERE id = $1',
+        [u.festId],
+      )
+    ).rows[0];
+    if (!fest?.active) {
+      throw new ApiError(409, 'FEST_CLOSED', fest?.closed_at
+        ? 'The fest window has been closed by the administrator.'
+        : 'Payments are available during the configured demo fest.');
+    }
+
     const row = (
       await pool.query<QrRow>(
         `SELECT q.id, q.fest_id, q.vendor_id, v.name AS vendor_name, q.mode,

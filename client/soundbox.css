@@ -135,13 +135,71 @@
   background: rgba(255, 255, 255, 0.28);
 }
 
-.scan-pay-confirm {
+.scan-pay-card {
+  gap: 16px;
+}
+.scan-pay-form {
   display: grid;
   gap: 12px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.scan-pay-form label {
+  min-width: 0;
+}
+.scan-pay-form input {
+  font-family: var(--font-mono);
+}
+.scan-pay-input-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.scan-pay-input-actions > button {
+  flex: 1 1 140px;
+  min-height: 44px;
+}
+.scan-pay-confirm {
+  display: grid;
+  gap: 14px;
   padding: 16px;
   border: 2px solid var(--stroke);
   border-radius: 12px;
   background: var(--mustard-soft);
+  min-width: 0;
+}
+.scan-pay-verified-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.scan-pay-verified-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.scan-pay-amount-block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.scan-pay-warning {
+  font-size: var(--font-small);
+  font-weight: 600;
+  color: var(--danger);
+}
+.scan-pay-confirm-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.scan-pay-confirm-actions > button {
+  min-height: 44px;
 }
 .scan-pay-receipt {
   display: grid;
@@ -151,10 +209,28 @@
   border-radius: 12px;
   background: #dcfce7;
   color: #14532d;
+  overflow-wrap: anywhere;
 }
 .scan-pay-receipt strong {
   font-family: var(--display);
   font-size: 22px;
+}
+
+@media (max-width: 520px) {
+  .scan-pay-input-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scan-pay-input-actions > button {
+    width: 100%;
+    flex: none;
+  }
+  .scan-pay-confirm-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scan-pay-confirm-actions > button {
+    width: 100%;
+  }
 }
 
 @keyframes soundbox-pop {

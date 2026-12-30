@@ -21,6 +21,7 @@ import {
   HistoryIcon,
   HomeIcon,
   InboxIcon,
+  ListIcon,
   LogOutIcon,
   MegaphoneIcon,
   MoreHorizontalIcon,
@@ -46,6 +47,8 @@ import { StudentHome } from './StudentHome';
 import { AdminAttendance, AdminAudit, AdminRooms, AdminSales } from './AdminPages';
 import { AdminTransfers } from './Transfers';
 import { VendorPaymentQR, VendorPaymentsHistory } from './VendorSoundbox';
+import { VendorMenu } from './VendorMenu';
+import { VendorProfile } from './VendorProfile';
 import { SettingsScreen, type SettingsUser } from './Settings';
 import { Timetable } from './Timetable';
 import { ClubHome } from './ClubHome';
@@ -57,7 +60,7 @@ import { AdminAnnouncements, AnnouncementsFeed, type AnnouncementRole } from './
 type Role = 'attendee' | 'outsider' | 'organiser' | 'vendor' | 'gate' | 'admin';
 type User = SettingsUser;
 type Person = { id: string; displayName: string; role: Role };
-type Page = 'home' | 'people' | 'venues' | 'book' | 'requests' | 'proposals' | 'funds' | 'wallet' | 'events' | 'announcements' | 'scan' | 'sales' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings' | 'admin-sales' | 'admin-attendance' | 'admin-audit' | 'admin-rooms' | 'admin-transfers' | 'admin-funds';
+type Page = 'home' | 'people' | 'venues' | 'book' | 'requests' | 'proposals' | 'funds' | 'wallet' | 'events' | 'announcements' | 'scan' | 'items' | 'sales' | 'profile' | 'pass' | 'guests' | 'gate' | 'proshow' | 'comedy' | 'attendance' | 'dashboard' | 'settings' | 'admin-sales' | 'admin-attendance' | 'admin-audit' | 'admin-rooms' | 'admin-transfers' | 'admin-funds';
 type NavigationItem = { page: Page; label: string; shortLabel?: string; icon: () => ReactNode };
 type WorkspaceAlert = { id: string; title: string; detail: string; tone: 'info' | 'warning' | 'success' | 'danger'; targetPage: string; createdAt: string };
 
@@ -97,7 +100,9 @@ const roleNavigation: Record<Role, NavigationItem[]> = {
   ],
   vendor: [
     { page: 'scan', label: 'Collect & Soundbox', shortLabel: 'Collect', icon: () => <ScanIcon /> },
+    { page: 'items', label: 'Menu & prices', shortLabel: 'Menu', icon: () => <ListIcon /> },
     { page: 'sales', label: 'Payment history', shortLabel: 'History', icon: () => <ReceiptIcon /> },
+    { page: 'profile', label: 'Stall details', shortLabel: 'Stall', icon: () => <StoreIcon /> },
     { page: 'announcements', label: 'Announcements', shortLabel: 'Notices', icon: () => <MegaphoneIcon /> },
   ],
   gate: [
@@ -128,7 +133,7 @@ const defaultPage: Record<Role, Page> = { attendee: 'home', outsider: 'home', or
 const demoDesks: { role: Role; label: string; subtitle: string }[] = [
   { role: 'attendee', label: 'Student', subtitle: 'Wallet, coupons & entry pass' },
   { role: 'organiser', label: 'Club', subtitle: 'Venue calendar & requests' },
-  { role: 'vendor', label: 'Vendor', subtitle: 'Coupon scan & stall sales' },
+  { role: 'vendor', label: 'Vendor', subtitle: 'QR collect, menu & stall details' },
   { role: 'gate', label: 'Gate', subtitle: 'Entry pass check-in' },
   { role: 'admin', label: 'Admin', subtitle: 'Approvals, guests & overview' },
 ];
@@ -167,7 +172,7 @@ const workspaceSummaries: { role: Role; title: string; subtitle: string }[] = [
   { role: 'attendee', title: 'Student workspace', subtitle: 'Free fest events, mock wallet, and show passes.' },
   { role: 'outsider', title: 'Attendee workspace', subtitle: 'Buy paid event & show passes with direct QR entry.' },
   { role: 'organiser', title: 'Club workspace', subtitle: 'Check venue slots and submit booking requests.' },
-  { role: 'vendor', title: 'Vendor workspace', subtitle: 'Scan coupons, confirm redemption and track sales.' },
+  { role: 'vendor', title: 'Vendor workspace', subtitle: 'Manage your menu, stall details, payment QR and sales.' },
   { role: 'gate', title: 'Gate workspace', subtitle: 'Verify main gate, proshow, and comedy QR passes.' },
   { role: 'admin', title: 'Admin workspace', subtitle: 'Approve requests, manage guests and fest controls.' },
 ];
@@ -451,7 +456,9 @@ function Workspace({
       case 'admin-rooms': return <AdminRooms searchQuery={searchQuery}/>;
       case 'wallet': return <Wallet key={user.id + '-' + user.festId} userId={user.id} festId={user.festId}/>;
       case 'scan': return <VendorPaymentQR/>;
+      case 'items': return <VendorMenu/>;
       case 'sales': return <VendorPaymentsHistory/>;
+      case 'profile': return <VendorProfile onRenamed={name => setScope(name)}/>;
       case 'venues':
         return (
           <Timetable

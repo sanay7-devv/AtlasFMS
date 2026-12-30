@@ -31,7 +31,7 @@ export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubj
       const db = await client.query('SELECT current_database() AS name');
       if (!/^pearlops_(dev|test)$/.test(db.rows[0].name) || process.env.NODE_ENV === 'production' ||
           process.env.ALLOW_DEMO_RESET !== '1') throw new Error('Demo reset refused');
-      await client.query('TRUNCATE announcements, reimbursement_bills, fund_requests, event_slots, event_passes, fest_events, checkins, entry_passes, guests, vendor_payments, vendor_payment_qrs, wallet_transfers, wallet_transfer_tokens, coupon_redemptions, wallet_entries, coupons, wallets, booking_requests, venues, audit_events, oauth_states, sessions, identities, role_memberships, users, clubs, vendors, fests RESTART IDENTITY');
+      await client.query('TRUNCATE announcements, reimbursement_bills, fund_requests, event_slots, event_passes, fest_events, checkins, entry_passes, guests, vendor_items, vendor_payments, vendor_payment_qrs, wallet_transfers, wallet_transfer_tokens, coupon_redemptions, wallet_entries, coupons, wallets, booking_requests, venues, audit_events, oauth_states, sessions, identities, role_memberships, users, clubs, vendors, fests RESTART IDENTITY');
     }
     await client.query(`INSERT INTO fests(id,name,starts_at,ends_at)
       VALUES($1,'ATLAS Demo Fest',date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata',
@@ -41,8 +41,33 @@ export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubj
     if (!live.rows[0]?.active) throw new Error('Demo fest has ended. Review README before explicitly resetting the disposable demo database. Existing data was not changed.');
     for (const [id, name] of [[CLUB,'Rhythm Collective'],[OTHER_CLUB,'Frame Society']])
       await client.query('INSERT INTO clubs(id,fest_id,name) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING',[id,FEST,name]);
-    for (const [id, name] of [[VENDOR,'Canteen Corner'],[OTHER_VENDOR,'Snack Studio']])
-      await client.query('INSERT INTO vendors(id,fest_id,name) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING',[id,FEST,name]);
+    for (const [id, name, stallNumber, category, zone, nearestGate, openTime, closeTime, description] of [
+      [VENDOR,'Canteen Corner','S-01','Snacks & tea','Chai Chowk · central lawn, row A','Main Gate','09:00','22:00','Fresh kulhad chai, iced drinks and quick bites between stage sets.'],
+      [OTHER_VENDOR,'Snack Studio','S-02','Street food','Food Plaza · south walkway, row B','Gate 2','10:00','22:30','Late-evening snacks, loaded fries and campus favorites.'],
+    ] as const) {
+      await client.query(
+        `INSERT INTO vendors(id,fest_id,name,stall_number,category,zone,nearest_gate,open_time,close_time,description)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(id) DO NOTHING`,
+        [id,FEST,name,stallNumber,category,zone,nearestGate,openTime,closeTime,description],
+      );
+    }
+    const demoVendorItems: { id: string; vendorId: string; name: string; description: string | null; pricePaise: number; category: string; available: boolean; sortOrder: number }[] = [
+      { id: '00000000-0000-4000-8000-000000000401', vendorId: VENDOR, name: 'Kulhad masala chai', description: 'Ginger & cardamom', pricePaise: 3000, category: 'hot-drinks', available: true, sortOrder: 1 },
+      { id: '00000000-0000-4000-8000-000000000402', vendorId: VENDOR, name: 'Filter coffee', description: 'South Indian decoction', pricePaise: 4500, category: 'hot-drinks', available: true, sortOrder: 2 },
+      { id: '00000000-0000-4000-8000-000000000403', vendorId: VENDOR, name: 'Cold coffee', description: 'Iced blend with chocolate dust', pricePaise: 8000, category: 'cold-drinks', available: true, sortOrder: 1 },
+      { id: '00000000-0000-4000-8000-000000000404', vendorId: VENDOR, name: 'Nimbu soda', description: 'Sweet or salted', pricePaise: 3500, category: 'cold-drinks', available: true, sortOrder: 2 },
+      { id: '00000000-0000-4000-8000-000000000405', vendorId: VENDOR, name: 'Bun maska', description: 'Toasted with salted butter', pricePaise: 4000, category: 'snacks', available: true, sortOrder: 1 },
+      { id: '00000000-0000-4000-8000-000000000406', vendorId: VENDOR, name: 'Samosa plate (2 pcs)', description: 'Mint & tamarind chutney', pricePaise: 5000, category: 'snacks', available: false, sortOrder: 2 },
+      { id: '00000000-0000-4000-8000-000000000407', vendorId: VENDOR, name: 'Chocolate brownie', description: 'Warm walnut square', pricePaise: 7500, category: 'sweets', available: true, sortOrder: 1 },
+      { id: '00000000-0000-4000-8000-000000000408', vendorId: OTHER_VENDOR, name: 'Loaded cheese fries', description: 'Jalapeno & herb dip', pricePaise: 12000, category: 'snacks', available: true, sortOrder: 1 },
+    ];
+    for (const item of demoVendorItems) {
+      await client.query(
+        `INSERT INTO vendor_items(id,fest_id,vendor_id,name,description,price_paise,category,available,sort_order)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO NOTHING`,
+        [item.id,FEST,item.vendorId,item.name,item.description,item.pricePaise,item.category,item.available,item.sortOrder],
+      );
+    }
     for(const venue of demoVenues)
       await client.query('INSERT INTO venues(id,fest_id,name,location,capacity,equipment) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',
         [venue.id,FEST,venue.name,venue.location,venue.capacity,venue.equipment]);
@@ -146,7 +171,7 @@ export async function seed(pool: pg.Pool, options: { reset?: boolean; googleSubj
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = getConfig();
   const pool = createPool(config);
-  try { await migrate(pool); await seed(pool, { reset: process.argv.includes('--reset'), googleSubject: config.google?.subject, festDays:Number(process.env.DEMO_FEST_DAYS ?? 3) }); console.log('Synthetic seed ready'); }
+  try { await migrate(pool); await seed(pool, { reset: process.argv.includes('--reset'), googleSubject: config.google?.subject, festDays:Number(process.env.DEMO_FEST_DAYS ?? 60) }); console.log('Synthetic seed ready'); }
   finally { await pool.end(); }
 }
 

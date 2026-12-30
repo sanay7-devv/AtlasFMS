@@ -37,6 +37,7 @@ const screens={
   ['Announcements','Announcements','Refresh'],
  ],
  admin:[
+  ['Home','Action queues','Merchant settlements'],
   ['Venue timetable','Venue timetable','Refresh'],
   ['Approvals','Venue approvals','Filter requests'],
   ['Funds & bills','Club funds & reimbursements','Fund requests'],
@@ -48,7 +49,6 @@ const screens={
   ['Rooms & venues','Rooms & venues','Auditorium A'],
   ['Guests & logistics','Guests & logistics','Registered guests'],
   ['Audit log','Audit log','Filter audit action'],
-  ['Fest overview','Fest overview','Merchant settlements'],
   ['Demo accounts','Demo accounts','Name'],
  ],
 };
@@ -94,7 +94,7 @@ async function fixture(page){
   if(p==='/gate/history')return respond({items:[]});
   if(p==='/admin/guests')return route.request().method()==='POST'?respond({ok:true},201):respond({guests:[{id:'fixture-guest',alias:'Demo Screen Artist',event_name:'Demo screen performance',venue_name:venue.name,reporting_at:fixtureFest.starts_at,event_at:fixtureFest.starts_at,logistics:'Synthetic UI fixture',checked_at:null}]});
   if(p==='/admin/guests/fixture-guest/invitation')return respond({invitation:'fixture-invitation'});
-  if(p==='/admin/dashboard')return respond({bookings:{pending:0,approved:0,rejected:0},sales:{total:'0',count:0},attendance:{guests:0,attendees:0,total:0},merchants:[{...vendor,total:'0',count:0}],recent:[],updatedAt:fixtureFest.starts_at,controls:{festClosed:false,closedAt:null,entryPaused:false,entryPausedAt:null}});
+  if(p==='/admin/dashboard')return respond({bookings:{pending:0,approved:0,rejected:0},sales:{total:'0',count:0},attendance:{guests:0,attendees:0,total:0},merchants:[{...vendor,total:'0',count:0}],recent:[],updatedAt:fixtureFest.starts_at,venuesCount:1,showCheckins:0,queues:{pendingBookings:0,pendingProposals:0,pendingFunds:0,pendingBills:0},queuePreviews:{bookings:[],proposals:[],funds:[],bills:[]},controls:{festClosed:false,closedAt:null,entryPaused:false,entryPausedAt:null}});
   if(p==='/admin/sales')return respond({totalPaise:'0',count:0,merchants:[{...vendor,total:'0',count:0}],recent:[],updatedAt:fixtureFest.starts_at});
   if(p==='/admin/transfers')return respond({transfers:[],totalPaise:0});
   if(p==='/admin/attendance')return respond({guests:0,attendees:0,total:0,showCheckins:0,recent:[],updatedAt:fixtureFest.starts_at});

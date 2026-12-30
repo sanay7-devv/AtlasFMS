@@ -404,3 +404,20 @@ Figma design link: https://www.figma.com/design/25YjszaivziIDPWKPkopm1?node-id=1
   - `npm run test:browser:attendance`: **PASS**
   - `npm run test:browser:screens`: **PASS** (`64` role-screen/theme checks, `340` layout checks across `320/390/768/1024/1440px`, notifications, registration, role nav, session/theme persistence, guest invitation; zero 5xx / page errors)
 - **Prior failure fixed:** `server/app.ts` rejected body-less `DELETE` requests with `415 JSON_REQUIRED` (caught by `tests/integration/announcements.test.ts:182`).
+
+
+## 31 Dec 2026 — Admin Home command center verification
+
+- `npm run build && npm run lint && npm test` — PASS (29/29 unit tests; Vite chunk warning `560.98 kB` / `169.58 kB` gzip).
+- `DATABASE_TLS=disable node --env-file=.env --test tests/integration/attendance.test.ts` — PASS (`1/1`, 3907.2 ms; verified `venuesCount`, `showCheckins`, `queues`, `queuePreviews` alongside dual pass lock waiters and live totals).
+- `DATABASE_TLS=disable node --env-file=.env scripts/check-attendance.cjs` — PASS (real PostgreSQL + Chrome; admin clicked `Home`, verified `Main gate check-ins` polled `0` → `2` with `1 attendees · 1 guests`).
+- Targeted Chrome smoke test for `AdminHome` (mocked `/admin/dashboard` with populated queues) — PASS (`320`, `390`, `768`, `1024`, `1440` px; 0 overflow, 0 page errors).
+- Failed runs retained:
+  - `npm run test:integration` (default `.env` TLS) — FAIL (`0/11`, `The server does not support SSL connections` against local non-SSL PostgreSQL).
+  - `npm run test:browser:ui-only` — FAIL at `organiser / See what's free / Festival` (`Unexpected error alert`, pre-existing/unrelated to AdminHome; `attendee` screens passed 10/10).
+
+
+## 31 Dec 2026 — Vendor workspace menu & outlet profile
+
+- `npm run build && npm run lint && npm test` — PASS (32/32 unit tests, including 3 new `tests/unit/vendor-workspace.test.ts` checks; Vite client build `573.45 kB` minified / `173.22 kB` gzip with existing >500 kB chunk warning).
+- `npm run db:migrate`, `npm run db:seed`, and `node --env-file=.env --test tests/integration/vendor-workspace.test.ts` — BLOCKED in sandbox (`ENOTFOUND ep-odd-frog-bs45gqhy-pooler.c-7.ap-southeast-1.aws.neon.tech`). Pending verification in user terminal against Neon / disposable `pearlops_test`.
