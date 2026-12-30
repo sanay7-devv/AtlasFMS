@@ -21,17 +21,73 @@ const orderInput = z.object({
   note: z.string().trim().max(120).optional(),
 }).strict();
 const verifyInput = z.object({ code: codeSchema }).strict();
-const confirmInput = z.object({
+export const selectedItemInput = z.object({
+  itemId: uuid,
+  quantity: z.number().int().min(1).max(50),
+  expectedUnitPricePaise: amountSchema.optional(),
+}).strict();
+export const vendorPayConfirmInput = z.object({
   requestId: uuid,
   code: codeSchema,
   amountPaise: amountSchema.optional(),
+  items: z.array(selectedItemInput).min(1).max(25).optional(),
+  note: z.string().trim().max(120).optional(),
 }).strict();
+
+export function verificationCodeFromId(paymentId: string): string {
+  return paymentId.replace(/-/g, '').slice(0, 4).toUpperCase();
+}
+
+export type PaymentLineItem = {
+  itemName: string;
+  unitPricePaise: number;
+  quantity: number;
+  lineTotalPaise: number;
+};
+
+type PaymentItemRow = {
+  payment_id: string;
+  item_name: string;
+  unit_price_paise: number;
+  quantity: number;
+  line_total_paise: number;
+};
+
+async function loadPaymentItemsMap(
+  db: pg.Pool | pg.PoolClient,
+  paymentIds: string[],
+): Promise<Map<string, PaymentLineItem[]>> {
+  const map = new Map<string, PaymentLineItem[]>();
+  if (paymentIds.length === 0) return map;
+  const rows = (
+    await db.query<PaymentItemRow>(
+      `SELECT payment_id, item_name, unit_price_paise, quantity, line_total_paise
+       FROM vendor_payment_items
+       WHERE payment_id = ANY($1::uuid[])
+       ORDER BY item_name ASC, id ASC`,
+      [paymentIds],
+    )
+  ).rows;
+  for (const r of rows) {
+    const list = map.get(r.payment_id) ?? [];
+    list.push({
+      itemName: r.item_name,
+      unitPricePaise: r.unit_price_paise,
+      quantity: r.quantity,
+      lineTotalPaise: r.line_total_paise,
+    });
+    map.set(r.payment_id, list);
+  }
+  return map;
+}
 
 type QrRow = {
   id: string;
   fest_id: string;
   vendor_id: string;
   vendor_name: string;
+  vendor_category: string;
+  vendor_zone: string | null;
   mode: 'static' | 'order';
   amount_paise: number | null;
   note: string | null;
@@ -186,13 +242,17 @@ export function vendorPayRoutes(
       )
     ).rows;
 
+    const itemMap = await loadPaymentItemsMap(pool, rows.map(r => r.id));
+
     res.json({
       payments: rows.map(r => ({
         id: r.id,
+        verificationCode: verificationCodeFromId(r.id),
         amountPaise: r.amount_paise,
         note: r.note,
         payerName: r.payer_name,
         paidAt: r.paid_at.toISOString(),
+        items: itemMap.get(r.id) ?? [],
       })),
       serverTime: serverTime.toISOString(),
     });
@@ -236,6 +296,7 @@ export function vendorPayRoutes(
           [u.festId, u.vendorId],
         )
       ).rows;
+      const itemMap = await loadPaymentItemsMap(db, items.map(r => r.id));
       return {
         totalPaise: (BigInt(live.total) + BigInt(legacy.total)).toString(),
         count: live.count + legacy.count,
@@ -243,10 +304,12 @@ export function vendorPayRoutes(
         legacyCount: legacy.count,
         items: items.map(r => ({
           id: r.id,
+          verificationCode: verificationCodeFromId(r.id),
           amountPaise: r.amount_paise,
           note: r.note,
           payerName: r.payer_name,
           paidAt: r.paid_at.toISOString(),
+          items: itemMap.get(r.id) ?? [],
         })),
       };
     });
@@ -273,7 +336,8 @@ export function vendorPayRoutes(
 
     const row = (
       await pool.query<QrRow>(
-        `SELECT q.id, q.fest_id, q.vendor_id, v.name AS vendor_name, q.mode,
+        `SELECT q.id, q.fest_id, q.vendor_id, v.name AS vendor_name,
+                v.category AS vendor_category, v.zone AS vendor_zone, q.mode,
                 q.amount_paise, q.note, q.expires_at, q.paid_at,
                 (q.expires_at IS NOT NULL AND q.expires_at <= clock_timestamp()) AS expired
          FROM vendor_payment_qrs q
@@ -290,27 +354,55 @@ export function vendorPayRoutes(
       throw new ApiError(409, 'EXPIRED', 'This order QR has expired. Ask the vendor for a new one.');
     }
 
+    const menuItems =
+      row.mode === 'static'
+        ? (
+            await pool.query<{
+              id: string;
+              name: string;
+              description: string | null;
+              price_paise: number;
+              category: string;
+            }>(
+              `SELECT id, name, description, price_paise, category
+               FROM vendor_items
+               WHERE fest_id = $1 AND vendor_id = $2 AND available = true
+               ORDER BY category ASC, sort_order ASC, created_at ASC, id ASC`,
+              [u.festId, row.vendor_id],
+            )
+          ).rows.map(m => ({
+            id: m.id,
+            name: m.name,
+            description: m.description,
+            pricePaise: m.price_paise,
+            category: m.category,
+          }))
+        : [];
+
     res.json({
       vendorName: row.vendor_name,
+      vendorCategory: row.vendor_category,
+      vendorZone: row.vendor_zone,
       mode: row.mode,
       lockedAmountPaise: row.amount_paise,
       note: row.note,
       expiresAt: row.expires_at ? row.expires_at.toISOString() : null,
+      menuItems,
     });
   });
 
   // Student / Outsider: atomic wallet payment against a scanned vendor VND1 QR.
   router.post('/wallet/pay/confirm', authenticate, allow('attendee', 'outsider'), ready, async (req, res) => {
     const u = principal(res);
-    const input = parse(confirmInput, req.body);
+    const input = parse(vendorPayConfirmInput, req.body);
 
     const output = await transaction(pool, async db => {
       await db.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
 
       // Check idempotency key first.
       const existing = (
-        await db.query<{ id: string; amount_paise: number; vendor_name: string }>(
-          `SELECT p.id, p.amount_paise, v.name AS vendor_name
+        await db.query<{ id: string; amount_paise: number; note: string | null; vendor_name: string }>(
+          `SELECT p.id, p.amount_paise, p.note, v.name AS vendor_name
            FROM vendor_payments p
            JOIN vendors v ON (v.fest_id, v.id) = (p.fest_id, p.vendor_id)
            WHERE p.fest_id = $1 AND p.payer_id = $2 AND p.request_id = $3`,
@@ -324,10 +416,14 @@ export function vendorPayRoutes(
             [u.festId, u.id],
           )
         ).rows[0]?.balance_paise ?? 0;
+        const savedItems = (await loadPaymentItemsMap(db, [existing.id])).get(existing.id) ?? [];
         return {
           paymentId: existing.id,
+          verificationCode: verificationCodeFromId(existing.id),
           vendorName: existing.vendor_name,
           amountPaise: existing.amount_paise,
+          note: existing.note,
+          items: savedItems,
           balancePaise: balance,
           replayed: true,
         };
@@ -348,7 +444,8 @@ export function vendorPayRoutes(
       // Lock the QR row to serialize single-use order payments and recheck expiry after wait.
       const qr = (
         await db.query<QrRow>(
-          `SELECT q.id, q.fest_id, q.vendor_id, v.name AS vendor_name, q.mode,
+          `SELECT q.id, q.fest_id, q.vendor_id, v.name AS vendor_name,
+                  v.category AS vendor_category, v.zone AS vendor_zone, q.mode,
                   q.amount_paise, q.note, q.expires_at, q.paid_at,
                   (q.expires_at IS NOT NULL AND q.expires_at <= clock_timestamp()) AS expired
            FROM vendor_payment_qrs q
@@ -366,8 +463,60 @@ export function vendorPayRoutes(
         throw new ApiError(409, 'EXPIRED', 'This order QR has expired. Ask the vendor for a new one.');
       }
 
-      // Server always enforces the locked order amount; static QR requires a valid client amount.
-      const chargePaise = qr.mode === 'order' ? qr.amount_paise! : input.amountPaise;
+      // Resolve line items & exact charge server-side.
+      const snapshotItems: { itemId: string; itemName: string; unitPricePaise: number; quantity: number; lineTotalPaise: number }[] = [];
+      let chargePaise: number | undefined;
+      let storedNote: string | null = qr.note;
+
+      if (qr.mode === 'order') {
+        chargePaise = qr.amount_paise!;
+      } else {
+        const studentNote = input.note && input.note.length > 0 ? input.note : null;
+        if (input.items && input.items.length > 0) {
+          const seen = new Set<string>();
+          for (const sel of input.items) {
+            if (seen.has(sel.itemId)) {
+              throw new ApiError(400, 'DUPLICATE_ITEM', 'Duplicate menu item in order. Adjust quantity instead.');
+            }
+            seen.add(sel.itemId);
+          }
+          const ids = input.items.map(s => s.itemId);
+          const dbItems = (
+            await db.query<{ id: string; name: string; price_paise: number; available: boolean }>(
+              `SELECT id, name, price_paise, available
+               FROM vendor_items
+               WHERE fest_id = $1 AND vendor_id = $2 AND id = ANY($3::uuid[])
+               FOR SHARE`,
+              [u.festId, qr.vendor_id, ids],
+            )
+          ).rows;
+          const byId = new Map(dbItems.map(r => [r.id, r]));
+          let computed = 0;
+          for (const sel of input.items) {
+            const found = byId.get(sel.itemId);
+            if (!found || !found.available) {
+              throw new ApiError(409, 'ITEM_UNAVAILABLE', 'One or more selected items are no longer available. Please review the updated menu.');
+            }
+            if (sel.expectedUnitPricePaise !== undefined && sel.expectedUnitPricePaise !== found.price_paise) {
+              throw new ApiError(409, 'PRICE_CHANGED', `"${found.name}" changed price. Please review the updated menu before paying.`);
+            }
+            const lineTotal = found.price_paise * sel.quantity;
+            computed += lineTotal;
+            snapshotItems.push({
+              itemId: found.id,
+              itemName: found.name,
+              unitPricePaise: found.price_paise,
+              quantity: sel.quantity,
+              lineTotalPaise: lineTotal,
+            });
+          }
+          chargePaise = computed;
+        } else {
+          chargePaise = input.amountPaise;
+        }
+        storedNote = studentNote;
+      }
+
       if (!chargePaise || chargePaise < 100 || chargePaise > 1_000_000) {
         throw new ApiError(400, 'INVALID_AMOUNT', 'Enter a payment amount between ₹1 and ₹10,000.');
       }
@@ -389,8 +538,15 @@ export function vendorPayRoutes(
       await db.query(
         `INSERT INTO vendor_payments (id, fest_id, vendor_id, payer_id, qr_id, amount_paise, request_id, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [paymentId, u.festId, qr.vendor_id, u.id, qr.id, chargePaise, input.requestId, qr.note],
+        [paymentId, u.festId, qr.vendor_id, u.id, qr.id, chargePaise, input.requestId, storedNote],
       );
+      for (const line of snapshotItems) {
+        await db.query(
+          `INSERT INTO vendor_payment_items (id, payment_id, item_id, item_name, unit_price_paise, quantity, line_total_paise)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [randomUUID(), paymentId, line.itemId, line.itemName, line.unitPricePaise, line.quantity, line.lineTotalPaise],
+        );
+      }
       await db.query(
         `INSERT INTO wallet_entries (id, fest_id, user_id, request_id, kind, amount_paise, balance_after_paise)
          VALUES ($1, $2, $3, $4, 'vendor_payment', $5, $6)`,
@@ -407,8 +563,16 @@ export function vendorPayRoutes(
 
       return {
         paymentId,
+        verificationCode: verificationCodeFromId(paymentId),
         vendorName: qr.vendor_name,
         amountPaise: chargePaise,
+        note: storedNote,
+        items: snapshotItems.map(({ itemName, unitPricePaise, quantity, lineTotalPaise }) => ({
+          itemName,
+          unitPricePaise,
+          quantity,
+          lineTotalPaise,
+        })),
         balancePaise: nextBalance,
         replayed: false,
       };

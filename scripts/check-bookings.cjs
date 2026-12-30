@@ -92,7 +92,9 @@ function playwright(){
     await org.getByRole('heading',{name:"See what's free",exact:true}).waitFor();
     console.log('Browser step: mobile theme, persistence and logout');
     await org.setViewportSize({width:375,height:812});
-    await org.locator('.bottom-tabs').getByRole('button',{name:'Settings',exact:true}).click();
+    const directSettings=org.locator('.bottom-tabs').getByRole('button',{name:'Settings',exact:true});
+    if(await directSettings.isVisible()){await directSettings.click();}
+    else{await org.locator('.bottom-tabs').getByRole('button',{name:'More',exact:true}).click();await org.getByRole('dialog').getByRole('button',{name:'Settings',exact:true}).click();}
     await org.locator('input[name="settings-theme"][value="professional"]').check({force:true});
     assert.equal(await org.locator('html').getAttribute('data-theme'),'professional');
     assert.ok(await org.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

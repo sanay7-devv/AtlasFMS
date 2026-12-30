@@ -44,6 +44,8 @@ type ShowRow = {
   event_id: string;
   user_id: string;
   status: 'confirmed' | 'waitlisted';
+  fee_paid_paise: number;
+  capacity: number;
   category: 'event' | 'proshow' | 'comedy';
   title: string;
   venue_name: string;
@@ -54,6 +56,9 @@ type ShowRow = {
   checked_request_id: string | null;
   holder_name: string;
 };
+
+// Seats occupied: every checked-in pass plus any confirmed paid pass (so paid outsiders keep their reserved seat without double-counting at check-in).
+const OCCUPIED_PASS_SQL = `(checked_at IS NOT NULL OR (status = 'confirmed' AND fee_paid_paise > 0))`;
 
 export function eventRoutes(
   pool: pg.Pool,
@@ -70,14 +75,17 @@ export function eventRoutes(
     const result = await pool.query<{
       id: string; title: string; category: 'event' | 'proshow' | 'comedy'; venue_name: string;
       starts_at: string; ends_at: string; student_fee_paise: number; outsider_fee_paise: number;
-      capacity: number; confirmed_count: string; description: string; prize_pool_paise: number;
+      capacity: number; confirmed_count: string; checked_in_count: string; occupied_count: string;
+      description: string; prize_pool_paise: number;
       is_sample: boolean; venue_code: string | null; club_name: string | null;
     }>(`
       SELECT e.id, e.title, e.category, e.venue_name, e.starts_at, e.ends_at,
              e.student_fee_paise, e.outsider_fee_paise, e.capacity,
              e.description, e.prize_pool_paise, e.is_sample,
              v.code AS venue_code, c.name AS club_name,
-             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.status = 'confirmed') AS confirmed_count
+             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.status = 'confirmed') AS confirmed_count,
+             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.checked_at IS NOT NULL) AS checked_in_count,
+             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND ${OCCUPIED_PASS_SQL.replace(/checked_at|status|fee_paid_paise/g, m => 'p.' + m)}) AS occupied_count
       FROM fest_events e
       LEFT JOIN venues v ON v.id = e.venue_id
       LEFT JOIN clubs c ON c.id = e.club_id
@@ -99,7 +107,9 @@ export function eventRoutes(
         startsAt: row.starts_at,
         endsAt: row.ends_at,
         capacity: row.capacity,
-        remainingSeats: Math.max(0, row.capacity - Number(row.confirmed_count)),
+        confirmedCount: Number(row.confirmed_count),
+        checkedInCount: Number(row.checked_in_count),
+        remainingSeats: Math.max(0, row.capacity - Number(row.occupied_count)),
         studentFeePaise: 0,
         outsiderFeePaise: row.outsider_fee_paise,
       })),
@@ -112,7 +122,7 @@ export function eventRoutes(
     const result = await pool.query<{
       id: string; title: string; category: 'event' | 'proshow' | 'comedy'; venue_name: string;
       starts_at: string; ends_at: string; student_fee_paise: number; outsider_fee_paise: number;
-      capacity: number; confirmed_count: string; waitlisted_count: string;
+      capacity: number; confirmed_count: string; waitlisted_count: string; checked_in_count: string; occupied_count: string;
       description: string; prize_pool_paise: number; is_sample: boolean;
       venue_code: string | null; club_name: string | null;
       pass_id: string | null; pass_status: 'confirmed' | 'waitlisted' | null;
@@ -124,6 +134,8 @@ export function eventRoutes(
              v.code AS venue_code, c.name AS club_name,
              (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.status = 'confirmed') AS confirmed_count,
              (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.status = 'waitlisted') AS waitlisted_count,
+             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND p.checked_at IS NOT NULL) AS checked_in_count,
+             (SELECT count(*)::text FROM event_passes p WHERE p.event_id = e.id AND ${OCCUPIED_PASS_SQL.replace(/checked_at|status|fee_paid_paise/g, m => 'p.' + m)}) AS occupied_count,
              mp.id AS pass_id, mp.status AS pass_status, mp.fee_paid_paise, mp.checked_at
       FROM fest_events e
       LEFT JOIN venues v ON v.id = e.venue_id
@@ -136,6 +148,8 @@ export function eventRoutes(
     const events = result.rows.map(row => {
       const confirmed = Number(row.confirmed_count);
       const waitlisted = Number(row.waitlisted_count);
+      const checkedIn = Number(row.checked_in_count);
+      const occupied = Number(row.occupied_count);
       const myFeePaise = u.role === 'outsider' ? row.outsider_fee_paise : 0;
       return {
         id: row.id,
@@ -151,8 +165,9 @@ export function eventRoutes(
         endsAt: row.ends_at,
         capacity: row.capacity,
         confirmedCount: confirmed,
+        checkedInCount: checkedIn,
         waitlistedCount: waitlisted,
-        remainingSeats: Math.max(0, row.capacity - confirmed),
+        remainingSeats: Math.max(0, row.capacity - occupied),
         studentFeePaise: 0,
         outsiderFeePaise: row.outsider_fee_paise,
         myFeePaise,
@@ -495,15 +510,17 @@ export function eventRoutes(
       `, [eventId, u.id])).rows[0];
       if (existing) throw new ApiError(409, 'ALREADY_REGISTERED', 'You already have a pass or waitlist spot for this event.');
 
-      const confirmedCount = Number((await db.query<{ count: string }>(`
-        SELECT count(*)::text AS count FROM event_passes WHERE event_id = $1 AND status = 'confirmed'
+      // Count seats occupied by checked-in passes or confirmed paid outsider holds.
+      // Free student/outsider QRs do NOT consume a seat until verified and checked in at the gate.
+      const occupiedCount = Number((await db.query<{ count: string }>(`
+        SELECT count(*)::text AS count FROM event_passes WHERE event_id = $1 AND ${OCCUPIED_PASS_SQL}
       `, [eventId])).rows[0]!.count);
 
       // Students always register and enter free; only outsiders pay event fees.
       const feePaise = u.role === 'outsider' ? eventRow.outsider_fee_paise : 0;
       const passId = randomUUID();
 
-      if (confirmedCount >= eventRow.capacity) {
+      if (occupiedCount >= eventRow.capacity) {
         await db.query(`
           INSERT INTO event_passes (id, fest_id, event_id, user_id, status, fee_paid_paise, request_id)
           VALUES ($1, $2, $3, $4, 'waitlisted', 0, $5)
@@ -572,7 +589,8 @@ export function eventRoutes(
   async function lookupShowPass(db: pg.Pool | pg.PoolClient, festId: string, code: string, expectedCategory: 'event' | 'proshow' | 'comedy', lock: boolean) {
     const suffix = lock ? ' FOR UPDATE OF p' : '';
     const row = (await db.query<ShowRow>(`
-      SELECT p.id, p.fest_id, p.event_id, p.user_id, p.status, e.category, e.title, e.venue_name,
+      SELECT p.id, p.fest_id, p.event_id, p.user_id, p.status, p.fee_paid_paise, e.capacity,
+             e.category, e.title, e.venue_name,
              e.ends_at, (clock_timestamp() >= e.ends_at) AS expired,
              p.checked_at, p.checked_by, p.checked_request_id, u.display_name AS holder_name
       FROM event_passes p
@@ -588,6 +606,14 @@ export function eventRoutes(
     return row;
   }
 
+  async function countOccupiedSeats(db: pg.Pool | pg.PoolClient, eventId: string): Promise<number> {
+    const r = await db.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM event_passes WHERE event_id = $1 AND ${OCCUPIED_PASS_SQL}`,
+      [eventId],
+    );
+    return Number(r.rows[0]!.count);
+  }
+
   // Staff read-only verification for Proshow / Comedy / Event entry checkers.
   router.post('/gate/show-verify', authenticate, allow('gate'), ready, async (req, res) => {
     const input = parse(verifyInput, req.body);
@@ -597,6 +623,13 @@ export function eventRoutes(
     const row = await lookupShowPass(pool, u.festId, input.code, input.category, false);
     if (row.checked_at) throw new ApiError(409, 'ALREADY_CHECKED_IN', 'This show pass has already been used.');
     if (row.expired) throw new ApiError(409, 'EXPIRED', 'This show pass has expired.');
+    // Paid passes already hold a reserved seat; free passes must check remaining capacity before admitting.
+    if (row.fee_paid_paise === 0) {
+      const occupiedCount = await countOccupiedSeats(pool, row.event_id);
+      if (occupiedCount >= row.capacity) {
+        throw new ApiError(409, 'EVENT_FULL', 'All seats for this event have been filled.');
+      }
+    }
     res.json({ passId: row.id, title: row.title, category: row.category, venueName: row.venue_name, holderName: row.holder_name, expiresAt: row.ends_at });
   });
 
@@ -605,6 +638,18 @@ export function eventRoutes(
     const input = parse(checkinInput, req.body);
     const u = principal(res);
     const outcome = await transaction(pool, async db => {
+      // Lock fest_events BEFORE event_passes to match /events/:id/register lock order and prevent deadlocks.
+      const passRef = (await db.query<{ event_id: string }>(
+        'SELECT event_id FROM event_passes WHERE token_hash = $1 AND fest_id = $2',
+        [hashToken(input.code), u.festId],
+      )).rows[0];
+      if (!passRef) throw new ApiError(404, 'PASS_INVALID', 'Show pass not found.');
+      const eventRow = (await db.query<{ id: string; capacity: number }>(
+        'SELECT id, capacity FROM fest_events WHERE id = $1 AND fest_id = $2 FOR UPDATE',
+        [passRef.event_id, u.festId],
+      )).rows[0];
+      if (!eventRow) throw new ApiError(404, 'NOT_FOUND', 'Event not found.');
+
       const row = await lookupShowPass(db, u.festId, input.code, input.category, true);
       if (row.checked_at) {
         if (row.checked_by === u.id && row.checked_request_id === input.requestId) {
@@ -618,6 +663,13 @@ export function eventRoutes(
       const festRow = (await db.query<{ closed_at: Date | null }>('SELECT closed_at FROM fests WHERE id = $1', [u.festId])).rows[0];
       if (festRow?.closed_at) throw new ApiError(409, 'FEST_CLOSED', 'The fest window has been closed by the administrator.');
       if (row.expired) throw new ApiError(409, 'EXPIRED', 'This show pass has expired.');
+      // Paid passes already reserve a seat; free passes consume a seat atomically on check-in.
+      if (row.fee_paid_paise === 0) {
+        const occupiedCount = await countOccupiedSeats(db, eventRow.id);
+        if (occupiedCount >= eventRow.capacity) {
+          throw new ApiError(409, 'EVENT_FULL', 'All seats for this event have been filled.');
+        }
+      }
       const checked = (await db.query<{ checked_at: string }>(`
         UPDATE event_passes SET checked_at = clock_timestamp(), checked_by = $2, checked_request_id = $3
         WHERE id = $1 RETURNING checked_at

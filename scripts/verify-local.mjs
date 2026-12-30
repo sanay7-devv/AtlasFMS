@@ -12,7 +12,10 @@ if(!testUrl||new URL(testUrl).pathname!=='/pearlops_test'){
   console.error('TEST_DATABASE_URL must point to disposable pearlops_test.');
   process.exit(1);
 }
-const dbEnv={...process.env,DATABASE_URL:testUrl,APP_ORIGIN:'http://localhost:5173',ALLOW_DEMO_RESET:'1',DEMO_FEST_DAYS:'3',NODE_ENV:'test',
+const localTestHost = ['127.0.0.1','localhost'].includes(new URL(testUrl).hostname);
+const testTls = localTestHost ? '0' : (process.env.DATABASE_TLS ?? '0');
+const testEnv = { ...process.env, DATABASE_TLS: testTls };
+const dbEnv={...testEnv,DATABASE_URL:testUrl,APP_ORIGIN:'http://localhost:5173',ALLOW_DEMO_RESET:'1',DEMO_FEST_DAYS:'3',NODE_ENV:'test',
   GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'',GOOGLE_TEST_SUBJECT:'',GOOGLE_REDIRECT_URI:''};
 const buildEnv={...process.env,NODE_ENV:'production'};
 if (!npmCli) {
@@ -28,7 +31,7 @@ for (const step of steps) {
   process.stdout.write(heading);
   appendFileSync(log,heading,'utf8');
   const result = spawnSync(process.execPath,[npmCli,'run',step],{
-    cwd:root, env:step.startsWith('db:')?dbEnv:step==='build'?buildEnv:process.env, encoding:'utf8', timeout:300_000, maxBuffer:4*1024*1024,
+    cwd:root, env:step.startsWith('db:')?dbEnv:step==='build'?buildEnv:testEnv, encoding:'utf8', timeout:300_000, maxBuffer:4*1024*1024,
   });
   const output = (result.stdout ?? '') + (result.stderr ?? '');
   process.stdout.write(output);

@@ -19,6 +19,8 @@ type PublicEvent = {
   startsAt: string;
   endsAt: string;
   capacity: number;
+  confirmedCount?: number;
+  checkedInCount?: number;
   remainingSeats: number;
   studentFeePaise: number;
   outsiderFeePaise: number;
@@ -167,7 +169,13 @@ export function Landing({ onOpenSignIn }: { onOpenSignIn: (mode?: 'signin' | 're
                 </div>
                 <dl className="next-up-meta">
                   <div><dt>Starts (IST)</dt><dd className="text-money">{showInstant(nextUp.startsAt)}</dd></div>
-                  <div><dt>Seats</dt><dd className="text-money">{nextUp.remainingSeats === 0 ? 'House full' : `${nextUp.remainingSeats} left`}</dd></div>
+                  <div>
+                    <dt>Seats</dt>
+                    <dd className="text-money">
+                      {nextUp.remainingSeats === 0 ? 'House full' : `${nextUp.remainingSeats} left`}
+                      {nextUp.confirmedCount ? ` (${nextUp.confirmedCount} issued)` : ''}
+                    </dd>
+                  </div>
                   <div><dt>Entry</dt><dd>Free for students</dd></div>
                   <div><dt>Outsider fee</dt><dd className="text-money">{nextUp.outsiderFeePaise === 0 ? 'FREE' : rupees(nextUp.outsiderFeePaise)}</dd></div>
                 </dl>

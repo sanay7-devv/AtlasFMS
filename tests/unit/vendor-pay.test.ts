@@ -10,6 +10,8 @@ import {
 import { couponPattern } from '../../server/coupon-code.ts';
 import { transferPattern } from '../../server/transfer-code.ts';
 import { hashToken } from '../../server/security.ts';
+import { vendorPayConfirmInput, verificationCodeFromId } from '../../server/vendor-pay.ts';
+import { newVendorPayCode as newCode } from '../../server/vendor-pay-code.ts';
 
 test('vendor payment QR uses distinct VND1 namespace and AES-256-GCM identity binding', () => {
   const key = randomBytes(32);
@@ -29,4 +31,43 @@ test('vendor payment QR uses distinct VND1 namespace and AES-256-GCM identity bi
   assert.throws(() => decryptVendorPayCode(encrypted, otherId, key, hash));
   assert.throws(() => decryptVendorPayCode(encrypted, id, wrongKey, hash));
   assert.throws(() => decryptVendorPayCode(encrypted, id, key, hashToken(newVendorPayCode())));
+});
+
+test('vendor payment itemized confirm input and verification code formatting', () => {
+  const paymentId = 'a7k21234-5678-4000-8000-000000000001';
+  assert.equal(verificationCodeFromId(paymentId), 'A7K2');
+
+  const parsed = vendorPayConfirmInput.parse({
+    requestId: randomUUID(),
+    code: newCode(),
+    items: [{ itemId: randomUUID(), quantity: 2, expectedUnitPricePaise: 3000 }],
+    note: '  less sugar  ',
+  });
+  assert.equal(parsed.note, 'less sugar');
+  assert.equal(parsed.items?.length, 1);
+
+  assert.equal(
+    vendorPayConfirmInput.safeParse({
+      requestId: randomUUID(),
+      code: newCode(),
+      items: [{ itemId: randomUUID(), quantity: 0 }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    vendorPayConfirmInput.safeParse({
+      requestId: randomUUID(),
+      code: newCode(),
+      items: [{ itemId: randomUUID(), quantity: 51 }],
+    }).success,
+    false,
+  );
+  assert.equal(
+    vendorPayConfirmInput.safeParse({
+      requestId: randomUUID(),
+      code: newCode(),
+      note: 'x'.repeat(121),
+    }).success,
+    false,
+  );
 });

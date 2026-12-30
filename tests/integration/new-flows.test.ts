@@ -126,36 +126,120 @@ test('notifications, event proposals, outsider/student passes, show-gate idempot
     assert.equal(approve.data.status, 'published');
     assert.equal((await req('/public/events')).data.events.some((e: { id: string }) => e.id === proposalId), true);
 
-    // Concurrent registration for capacity=1: student (₹0) vs outsider (₹200) -> exactly 1 confirmed and 1 waitlisted!
-    const [r1, r2] = await Promise.all([
-      req(`/events/${proposalId}/register`, student, { requestId: randomUUID() }),
-      req(`/events/${proposalId}/register`, outsider, { requestId: randomUUID() }),
-    ]);
-    assert.equal(r1.status, 201);
-    assert.equal(r2.status, 201);
-    const statuses = [r1.data.status, r2.data.status].sort();
-    assert.deepEqual(statuses, ['confirmed', 'waitlisted']);
+    // Register a second student account to verify free QR issuance does NOT consume seats until gate check-in.
+    const student2Reg = await req('/auth/register', '', {
+      email: 'student2-test@example.test',
+      password: DEMO_PASSWORD,
+      displayName: 'Second Student',
+      accountType: 'student',
+    });
+    assert.equal(student2Reg.status, 201);
+    const student2 = student2Reg.cookie;
 
-    const winner = r1.data.status === 'confirmed' ? { cookie: student, passId: r1.data.passId } : { cookie: outsider, passId: r2.data.passId };
-    const showCode = (await req(`/events/passes/${winner.passId}/code`, winner.cookie)).data.code;
-    assert.ok(showCode.startsWith('POS1:'));
+    // Both students get confirmed free QR passes for capacity=1, and remainingSeats MUST stay 1 until checked in.
+    const s1Reg = await req(`/events/${proposalId}/register`, student, { requestId: randomUUID() });
+    const s2Reg = await req(`/events/${proposalId}/register`, student2, { requestId: randomUUID() });
+    assert.equal(s1Reg.status, 201);
+    assert.equal(s2Reg.status, 201);
+    assert.equal(s1Reg.data.status, 'confirmed');
+    assert.equal(s2Reg.data.status, 'confirmed');
+
+    const findEv = (events: Array<{ id: string; remainingSeats: number; confirmedCount: number; checkedInCount: number }>, id: string) =>
+      events.find(e => e.id === id)!;
+
+    const beforeVerify = findEv((await req('/events', student)).data.events, proposalId);
+    assert.equal(beforeVerify.remainingSeats, 1, 'Free QR issuance must not reduce remainingSeats');
+    assert.equal(beforeVerify.confirmedCount, 2);
+    assert.equal(beforeVerify.checkedInCount, 0);
+    assert.equal(findEv((await req('/public/events')).data.events, proposalId).remainingSeats, 1);
+
+    const code1 = (await req(`/events/passes/${s1Reg.data.passId}/code`, student)).data.code;
+    const code2 = (await req(`/events/passes/${s2Reg.data.passId}/code`, student2)).data.code;
+    assert.ok(code1.startsWith('POS1:'));
+    assert.ok(code2.startsWith('POS1:'));
 
     // Category-strict verification: comedy gate MUST reject a proshow pass!
-    assert.equal((await req('/gate/show-verify', gate, { code: showCode, category: 'comedy' })).status, 409);
-    // Proshow gate succeeds.
-    assert.equal((await req('/gate/show-verify', gate, { code: showCode, category: 'proshow' })).status, 200);
+    assert.equal((await req('/gate/show-verify', gate, { code: code1, category: 'comedy' })).status, 409);
+    // Proshow gate read-only verify succeeds AND does NOT reduce remainingSeats.
+    assert.equal((await req('/gate/show-verify', gate, { code: code1, category: 'proshow' })).status, 200);
+    assert.equal(findEv((await req('/events', student)).data.events, proposalId).remainingSeats, 1);
 
-    // Idempotent show check-in: same actor + requestId returns original receipt (200 replayed: true), different key denied (409).
-    const checkinKey = randomUUID();
-    const firstCheckin = await req('/gate/show-checkin', gate, { code: showCode, category: 'proshow', requestId: checkinKey });
-    assert.equal(firstCheckin.status, 201);
-    assert.equal(firstCheckin.data.replayed, false);
-    const retryCheckin = await req('/gate/show-checkin', gate, { code: showCode, category: 'proshow', requestId: checkinKey });
+    // Concurrent check-in race for capacity=1: exactly 1 admitted (201) and 1 rejected (409 EVENT_FULL)!
+    const key1 = randomUUID();
+    const key2 = randomUUID();
+    const [c1, c2] = await Promise.all([
+      req('/gate/show-checkin', gate, { code: code1, category: 'proshow', requestId: key1 }),
+      req('/gate/show-checkin', gate, { code: code2, category: 'proshow', requestId: key2 }),
+    ]);
+    const winner = c1.status === 201 ? { code: code1, key: key1, res: c1 } : { code: code2, key: key2, res: c2 };
+    const loser = c1.status === 201 ? { code: code2, res: c2 } : { code: code1, res: c1 };
+    assert.equal(winner.res.status, 201);
+    assert.equal(winner.res.data.replayed, false);
+    assert.equal(loser.res.status, 409);
+    assert.equal(loser.res.data.error.code, 'EVENT_FULL');
+
+    // Now remainingSeats MUST be 0 across both authenticated and public endpoints.
+    const afterCheckin = findEv((await req('/events', student)).data.events, proposalId);
+    assert.equal(afterCheckin.remainingSeats, 0);
+    assert.equal(afterCheckin.checkedInCount, 1);
+    assert.equal(findEv((await req('/public/events')).data.events, proposalId).remainingSeats, 0);
+
+    // Gate verify for the losing free pass now rejects with 409 EVENT_FULL.
+    const loserVerify = await req('/gate/show-verify', gate, { code: loser.code, category: 'proshow' });
+    assert.equal(loserVerify.status, 409);
+    assert.equal(loserVerify.data.error.code, 'EVENT_FULL');
+
+    // Idempotent show check-in: same actor + requestId returns original receipt (200 replayed: true) even when full.
+    const retryCheckin = await req('/gate/show-checkin', gate, { code: winner.code, category: 'proshow', requestId: winner.key });
     assert.equal(retryCheckin.status, 200);
     assert.equal(retryCheckin.data.replayed, true);
-    assert.equal(retryCheckin.data.receipt.checkedAt, firstCheckin.data.receipt.checkedAt);
-    const replayDifferentKey = await req('/gate/show-checkin', gate, { code: showCode, category: 'proshow', requestId: randomUUID() });
+    assert.equal(retryCheckin.data.receipt.checkedAt, winner.res.data.receipt.checkedAt);
+    const replayDifferentKey = await req('/gate/show-checkin', gate, { code: winner.code, category: 'proshow', requestId: randomUUID() });
     assert.equal(replayDifferentKey.status, 409);
+
+    // Paid outsider reservation test (separate capacity=1 event): paid purchase immediately reserves the seat
+    // so the second outsider is waitlisted without paying, and check-in does NOT double-count.
+    const paidProposalId = randomUUID();
+    const paidStart = new Date(festRow.starts_at.getTime() + 28 * 60 * 60_000).toISOString();
+    const paidEnd = new Date(festRow.starts_at.getTime() + 30 * 60 * 60_000).toISOString();
+    assert.equal((await req('/event-proposals', org, {
+      id: paidProposalId,
+      title: 'Paid Comedy Seat-Hold Test',
+      category: 'comedy',
+      description: 'Verifies paid outsider passes reserve a seat at purchase.',
+      prizePoolPaise: 0,
+      outsiderFeePaise: 20000,
+      capacity: 1,
+      slots: [{ venueId: demoVenues[0].id, startsAt: paidStart, endsAt: paidEnd, dayLabel: 'Day 2' }],
+    })).status, 201);
+    assert.equal((await req(`/event-proposals/${paidProposalId}/decision`, admin, { decision: 'approve' })).status, 200);
+
+    const outsider2Reg = await req('/auth/register', '', {
+      email: 'outsider2-test@example.test',
+      password: DEMO_PASSWORD,
+      displayName: 'Second Outsider',
+      accountType: 'outsider',
+    });
+    assert.equal(outsider2Reg.status, 201);
+    const outsider2 = outsider2Reg.cookie;
+    assert.equal((await req('/wallet/topup', outsider2, { amountPaise: 50000, requestId: randomUUID() })).status, 201);
+
+    const [o1, o2] = await Promise.all([
+      req(`/events/${paidProposalId}/register`, outsider, { requestId: randomUUID() }),
+      req(`/events/${paidProposalId}/register`, outsider2, { requestId: randomUUID() }),
+    ]);
+    assert.equal(o1.status, 201);
+    assert.equal(o2.status, 201);
+    assert.deepEqual([o1.data.status, o2.data.status].sort(), ['confirmed', 'waitlisted']);
+    assert.equal(findEv((await req('/events', outsider)).data.events, paidProposalId).remainingSeats, 0);
+
+    const paidWinner = o1.data.status === 'confirmed' ? { cookie: outsider, passId: o1.data.passId } : { cookie: outsider2, passId: o2.data.passId };
+    const paidCode = (await req(`/events/passes/${paidWinner.passId}/code`, paidWinner.cookie)).data.code;
+    assert.equal((await req('/gate/show-verify', gate, { code: paidCode, category: 'comedy' })).status, 200);
+    assert.equal((await req('/gate/show-checkin', gate, { code: paidCode, category: 'comedy', requestId: randomUUID() })).status, 201);
+    const paidAfter = findEv((await req('/events', outsider)).data.events, paidProposalId);
+    assert.equal(paidAfter.remainingSeats, 0);
+    assert.equal(paidAfter.checkedInCount, 1);
 
     // Admin read-only views all return 200 with real PostgreSQL numbers (non-admin denied 403).
     assert.equal((await req('/admin/sales', student)).status, 403);
@@ -167,7 +251,7 @@ test('notifications, event proposals, outsider/student passes, show-gate idempot
     assert.equal(sales.data.count, 1);
     const attendance = await req('/admin/attendance', admin);
     assert.equal(attendance.status, 200);
-    assert.equal(attendance.data.showCheckins, 1);
+    assert.equal(attendance.data.showCheckins, 2);
     const audit = await req('/admin/audit', admin);
     assert.equal(audit.status, 200);
     assert.ok(audit.data.items.length >= 5);

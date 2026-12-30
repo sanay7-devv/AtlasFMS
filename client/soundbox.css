@@ -216,6 +216,143 @@
   font-size: 22px;
 }
 
+.scan-pay-menu {
+  display: grid;
+  gap: 12px;
+}
+.scan-pay-menu-group {
+  display: grid;
+  gap: 6px;
+}
+.scan-pay-menu-cat {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.scan-pay-menu-list {
+  display: grid;
+  gap: 6px;
+}
+.scan-pay-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.scan-pay-menu-row.selected {
+  border-color: var(--stroke);
+  box-shadow: 2px 2px 0 0 var(--stroke);
+}
+.scan-pay-menu-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.scan-pay-menu-price {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scan-pay-add-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.scan-pay-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.scan-pay-stepper button {
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+}
+.scan-pay-stepper span {
+  min-width: 18px;
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scan-pay-subtotal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--surface);
+  font-weight: 700;
+}
+.scan-pay-receipt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.scan-pay-code-pill,
+.vendor-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.scan-pay-receipt-items {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.soundbox-overlay-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.soundbox-overlay-items {
+  list-style: none;
+  margin: 0;
+  padding: 12px 16px;
+  width: 100%;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  text-align: left;
+}
+.soundbox-overlay-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vendor-order-summary {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
 @media (max-width: 520px) {
   .scan-pay-input-actions {
     display: grid;
